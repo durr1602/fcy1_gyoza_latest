@@ -1,0 +1,12 @@
+.snakemake
+.ipynb_checkpoints
+.conda
+.cache
+.jupyter
+config/reads
+config/style
+results
+!results/df/all_scores*
+!results/df/avg_scores*
+profiles
+logs

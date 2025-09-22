@@ -1,0 +1,167 @@
+,pos_alignment,pos_neoformans,pos_cerevisae,aa_neoformans,aa_cerevisiae,mismatch,conservation
+0,1,1.0,1.0,M,M,conserved,0.0
+1,2,2.0,2.0,S,V,not conserved,0.0
+2,3,3.0,3.0,P,T,not conserved,0.0
+3,4,4.0,,V,-,not conserved,
+4,5,5.0,,E,-,not conserved,
+5,14,14.0,,Y,-,not conserved,
+6,151,150.0,,P,-,not conserved,
+7,163,162.0,,V,-,not conserved,
+8,164,163.0,,T,-,not conserved,
+9,165,164.0,,G,-,not conserved,
+10,166,165.0,,S,-,not conserved,
+11,6,6.0,4.0,G,G,conserved,0.0
+12,7,7.0,5.0,S,G,not conserved,0.0
+13,8,8.0,6.0,P,M,not conserved,0.0213
+14,9,9.0,7.0,A,A,conserved,0.0181
+15,10,10.0,8.0,K,S,not conserved,0.0
+16,11,11.0,9.0,P,K,not conserved,0.0
+17,12,12.0,10.0,E,W,not conserved,0.0573
+18,13,13.0,11.0,D,D,conserved,0.3647
+19,15,15.0,12.0,P,Q,not conserved,0.1376
+20,16,16.0,13.0,H,K,not conserved,0.1515
+21,17,17.0,14.0,F,G,not conserved,0.2317
+22,18,18.0,15.0,M,M,conserved,0.6009
+23,19,19.0,16.0,S,D,not conserved,0.1061
+24,20,20.0,17.0,V,I,not conserved,0.1584
+25,21,21.0,18.0,A,A,conserved,0.7636
+26,22,22.0,19.0,H,Y,not conserved,0.3488
+27,23,23.0,20.0,E,E,conserved,0.1449
+28,24,24.0,21.0,Q,E,not conserved,0.3021
+29,25,25.0,22.0,A,A,conserved,0.7566
+30,26,26.0,23.0,L,A,not conserved,0.1376
+31,27,27.0,24.0,K,L,not conserved,0.0803
+32,28,28.0,25.0,S,G,not conserved,0.5365
+33,29,29.0,26.0,L,Y,not conserved,0.2455
+34,30,30.0,27.0,S,K,not conserved,0.0595
+35,31,31.0,28.0,E,E,conserved,0.1387
+36,32,32.0,29.0,G,G,conserved,0.5139
+37,33,33.0,30.0,G,G,conserved,0.6367
+38,34,34.0,31.0,I,V,not conserved,0.5491
+39,35,35.0,32.0,P,P,conserved,0.7796
+40,36,36.0,33.0,I,I,conserved,0.7323
+41,37,37.0,34.0,G,G,conserved,0.8579
+42,38,38.0,35.0,A,G,not conserved,0.5759
+43,39,39.0,36.0,A,C,not conserved,0.4369
+44,40,40.0,37.0,L,L,conserved,0.4159
+45,41,41.0,38.0,V,I,not conserved,0.5304
+46,42,42.0,39.0,H,N,not conserved,0.1392
+47,43,43.0,40.0,L,N,not conserved,0.0464
+48,44,44.0,41.0,P,K,not conserved,0.009
+49,45,45.0,42.0,T,D,not conserved,0.172
+50,46,46.0,43.0,S,G,not conserved,0.5413
+51,47,47.0,44.0,R,S,not conserved,0.1229
+52,48,48.0,45.0,I,V,not conserved,0.4009
+53,49,49.0,46.0,I,L,not conserved,0.4574
+54,50,50.0,47.0,S,G,not conserved,0.355
+55,51,51.0,48.0,R,R,conserved,0.1765
+56,52,52.0,49.0,G,G,conserved,0.7763
+57,53,53.0,50.0,H,H,conserved,0.4275
+58,54,54.0,51.0,N,N,conserved,0.8342
+59,55,55.0,52.0,N,M,not conserved,0.1162
+60,56,56.0,53.0,R,R,conserved,0.5185
+61,57,57.0,54.0,V,F,not conserved,0.2983
+62,58,58.0,55.0,Q,Q,conserved,0.628
+63,59,59.0,56.0,L,K,not conserved,0.0968
+64,60,60.0,57.0,S,G,not conserved,0.14
+65,61,61.0,58.0,S,S,conserved,0.4417
+66,62,62.0,59.0,N,A,not conserved,0.3808
+67,63,63.0,60.0,V,T,not conserved,0.4558
+68,64,64.0,61.0,R,L,not conserved,0.3911
+69,65,65.0,62.0,H,H,conserved,0.9419
+70,66,66.0,63.0,G,G,conserved,0.803
+71,67,67.0,64.0,E,E,conserved,0.9552
+72,68,68.0,65.0,M,I,not conserved,0.2673
+73,69,69.0,66.0,D,S,not conserved,0.1791
+74,70,70.0,67.0,C,T,not conserved,0.6035
+75,71,71.0,68.0,L,L,conserved,0.4984
+76,72,72.0,69.0,E,E,conserved,0.3887
+77,73,73.0,70.0,N,N,conserved,0.2101
+78,74,74.0,71.0,L,C,not conserved,0.5266
+79,75,75.0,72.0,G,G,conserved,0.5919
+80,76,76.0,73.0,R,R,conserved,0.2535
+81,77,77.0,74.0,V,L,not conserved,0.0108
+82,78,78.0,75.0,P,E,not conserved,0.0316
+83,79,79.0,76.0,E,G,not conserved,0.0591
+84,80,80.0,77.0,G,K,not conserved,0.054
+85,81,81.0,78.0,L,V,not conserved,0.2013
+86,82,82.0,79.0,L,Y,not conserved,0.4679
+87,83,83.0,80.0,S,K,not conserved,0.1056
+88,84,84.0,81.0,E,D,not conserved,0.3173
+89,85,85.0,82.0,C,T,not conserved,0.2524
+90,86,86.0,83.0,A,T,not conserved,0.5452
+91,87,87.0,84.0,M,L,not conserved,0.4793
+92,88,88.0,85.0,F,Y,not conserved,0.7541
+93,89,89.0,86.0,T,T,conserved,0.5216
+94,90,90.0,87.0,T,T,conserved,0.82
+95,91,91.0,88.0,L,L,conserved,0.7357
+96,92,92.0,89.0,S,S,conserved,0.8126
+97,93,93.0,90.0,P,P,conserved,0.9489
+98,94,94.0,91.0,C,C,conserved,0.9425
+99,95,95.0,92.0,I,D,not conserved,0.3254
+100,96,96.0,93.0,M,M,conserved,0.8227
+101,97,97.0,94.0,C,C,conserved,0.946
+102,98,98.0,95.0,S,T,not conserved,0.2786
+103,99,99.0,96.0,A,G,not conserved,0.6851
+104,100,100.0,97.0,T,A,not conserved,0.6758
+105,101,101.0,98.0,C,I,not conserved,0.5143
+106,102,102.0,99.0,I,I,conserved,0.1899
+107,103,103.0,100.0,L,M,not conserved,0.277
+108,104,104.0,101.0,Y,Y,conserved,0.3901
+109,105,105.0,102.0,K,G,not conserved,0.5438
+110,106,106.0,103.0,I,I,conserved,0.6589
+111,107,107.0,104.0,R,P,not conserved,0.3463
+112,108,108.0,105.0,T,R,not conserved,0.4226
+113,109,109.0,106.0,V,C,not conserved,0.466
+114,110,110.0,107.0,V,V,conserved,0.7532
+115,111,111.0,108.0,L,V,not conserved,0.371
+116,112,112.0,109.0,A,G,not conserved,0.681
+117,113,113.0,110.0,E,E,conserved,0.4501
+118,114,114.0,111.0,N,N,conserved,0.2214
+119,115,115.0,112.0,E,V,not conserved,0.2611
+120,116,116.0,113.0,N,N,conserved,0.189
+121,117,117.0,114.0,F,F,conserved,0.3583
+122,118,118.0,115.0,L,K,not conserved,0.1968
+123,119,119.0,116.0,G,S,not conserved,0.6014
+124,120,,117.0,-,K,not conserved,0.0874
+125,121,120.0,118.0,G,G,conserved,0.3596
+126,122,121.0,119.0,E,E,conserved,0.2065
+127,123,122.0,120.0,Q,K,not conserved,0.0665
+128,124,123.0,121.0,L,Y,not conserved,0.0563
+129,125,124.0,122.0,L,L,conserved,0.7098
+130,126,125.0,123.0,R,Q,not conserved,0.1325
+131,127,126.0,124.0,D,T,not conserved,0.113
+132,128,127.0,125.0,N,R,not conserved,0.3276
+133,129,128.0,126.0,G,G,conserved,0.6998
+134,130,129.0,127.0,A,H,not conserved,0.2543
+135,131,130.0,128.0,N,E,not conserved,0.247
+136,132,131.0,129.0,V,V,conserved,0.618
+137,133,132.0,130.0,I,V,not conserved,0.0754
+138,134,133.0,131.0,N,V,not conserved,0.2705
+139,135,134.0,132.0,L,V,not conserved,0.145
+140,136,135.0,133.0,D,D,conserved,0.3504
+141,137,136.0,134.0,S,D,not conserved,0.3403
+142,138,137.0,135.0,E,E,conserved,0.1446
+143,139,138.0,136.0,E,R,not conserved,0.307
+144,140,139.0,137.0,I,C,not conserved,0.4797
+145,141,140.0,138.0,K,K,conserved,0.0955
+146,142,141.0,139.0,N,K,not conserved,0.0772
+147,143,142.0,140.0,M,I,not conserved,0.4432
+148,144,143.0,141.0,M,M,conserved,0.5262
+149,145,144.0,142.0,K,K,conserved,0.1706
+150,146,145.0,143.0,N,Q,not conserved,0.1282
+151,147,146.0,144.0,W,F,not conserved,0.5731
+152,148,147.0,145.0,I,I,conserved,0.4776
+153,149,148.0,146.0,N,D,not conserved,0.1324
+154,150,149.0,147.0,S,E,not conserved,0.0947
+155,152,151.0,148.0,R,R,conserved,0.1071
+156,153,152.0,149.0,G,P,not conserved,0.4568
+157,154,153.0,150.0,K,Q,not conserved,0.0018
+158,155,154.0,151.0,V,D,not conserved,0.0083
+159,156,155.0,152.0,W,W,conserved,0.524
+160,157,156.0,153.0,N,F,not conserved,0.0254
+161,158,157.0,154.0,E,E,conserved,0.1894
+162,159,158.0,155.0,D,D,conserved,0.3044
+163,160,159.0,156.0,I,I,conserved,0.3374
+164,161,160.0,157.0,G,G,conserved,0.1004
+165,162,161.0,158.0,E,E,conserved,0.0125

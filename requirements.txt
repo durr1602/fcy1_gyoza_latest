@@ -1,0 +1,7 @@
+ipykernel==6.30.1
+pandas==2.3.2
+numpy==2.3.3
+scikit-learn==1.7.2
+matplotlib==3.10.6
+seaborn==0.13.2
+UpSetPlot @ git+https://github.com/RicYaben/UpSetPlot.git@bceb91d
