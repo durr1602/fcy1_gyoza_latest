@@ -5,7 +5,9 @@
 .jupyter
 config/reads
 config/style
-results
+results/*
+!results/df/
+results/df/*
 !results/df/all_scores*
 !results/df/avg_scores*
 profiles
