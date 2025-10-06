@@ -4,7 +4,7 @@
 
 The first step was to analyze the DMS dataset with [gyōza](https://github.com/durr1602/gyoza)
 
-This was done by `snakeploy`ing gyōza v1.1.7
+This was done by `snakeploy`ing gyōza with tag 8e5896a
 
 ## Requirements
 
@@ -26,19 +26,15 @@ uv pip install -r requirements.txt
 5. Scale using nonsense mutants as upper bound --> score is now between 0 (sensitive to 5-FC) and 1 (resistant to 5-FC)
 6. Plot distribution
 
-## Monolithic notebook which needs reorganizing
+## Compare species and mating types
 [This notebook](non-gyoza_notebooks/correlation_between_species.ipynb) was used to:
-1. Import conservation (GEMME) scores
-2. Import ΔΔG data from foldX (and flexddG, although most likely not anymore soon-ish)
-3. Merge all data using position in alignment
-4. Plot heatmaps with aligned positions
-    a) Selection coefficients
-    b) ΔΔG binding interface
-5. Look at correlation, pairwise comparisons of conditions
-6. Plot Δs against conservation
-7. Export data to map on structure in ChimeraX
+1. Import the protein sequence alignment
+2. Merge with scores obtained in the previous step
+3. Look at correlation, pairwise comparisons of conditions
+4. Pool mating types together
+5. Calculate Δs
 
 ## Heatmaps + selection of mutants
 [This notebook](non-gyoza_notebooks/select_mutants.ipynb) was used to:
-1. Draw heatmaps with tracks corresponding to different properties (RSA, conservation, etc)
+1. Plot heatmaps with tracks corresponding to different properties (RSA, conservation, etc)
 2. Select mutants for further characterization
