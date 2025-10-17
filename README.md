@@ -4,7 +4,9 @@
 
 The first step was to analyze the DMS dataset with [gyōza](https://github.com/durr1602/gyoza)
 
-This was done by `snakeploy`ing gyōza with tag ad48564
+This was done by `snakeploy`ing gyōza with tag v1.1.8.
+
+Read count threshold at T0 was set at `50`, which means only variants (amino acid sequences) which had more than `50` reads in **all** T0 replicates were used to calculate an average selection coefficient across replicates.
 
 ## Requirements
 
@@ -36,5 +38,6 @@ uv pip install -r requirements.txt
 
 ## Heatmaps + selection of mutants
 [This notebook](non-gyoza_notebooks/select_mutants.ipynb) was used to:
-1. Plot heatmaps with tracks corresponding to different properties (RSA, conservation, etc)
-2. Select mutants for further characterization
+1. Plot heatmaps (s for each species + difference + RSA)
+2. Manually select mutants for further characterization in the lab
+Note : RSA for ScFcy1 was obtained from S6 Data of [Després et al (2022) Nature Ecology & Evolution](https://www.nature.com/articles/s41559-022-01846-4)

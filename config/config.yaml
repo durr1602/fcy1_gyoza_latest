@@ -20,7 +20,7 @@ reads:
     # Specify targeted read count per sample in scientific notation
     exp_rc_per_sample: 3e4
     # Specify read count threshold (integer) to label variants with a confidence score
-    rc_threshold: 10
+    rc_threshold: 50
 
 barcode:
     # For 'barcode' designs only
