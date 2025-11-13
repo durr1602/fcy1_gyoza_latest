@@ -4,7 +4,7 @@
 
 The first step was to analyze the DMS dataset with [gyōza](https://github.com/durr1602/gyoza)
 
-This was done by `snakeploy`ing gyōza with tag v1.1.8.
+This was done by `snakeploy`ing gyōza with tag [`81f90bd`](https://github.com/durr1602/gyoza/commit/81f90bde9f3fd8f56a7ead53cadffa079f69ad53).
 
 Read count threshold at T0 was set at `50`, which means only variants (amino acid sequences) which had more than `50` reads in **all** T0 replicates were used to calculate an average selection coefficient across replicates.
 
