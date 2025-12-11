@@ -34,7 +34,7 @@ sns.histplot(df, x='SC__s',
             )
 ax1.axvline(x=nonsense_params.at['SC__s','z2'].item(), color='.8', ls='--')
 ax1.set_xlabel('Resistance score')
-ax1.set_title('S. cerevisiae')
+ax1.set_title('ScCD')
 
 sns.histplot(df, x='CN__s',
              hue='seq_type', common_norm=False,
@@ -42,7 +42,7 @@ sns.histplot(df, x='CN__s',
             )
 ax2.axvline(x=nonsense_params.at['CN__s','z2'].item(), color='.8', ls='--')
 ax2.set_xlabel('Resistance score')
-ax2.set_title('C. neoformans')
+ax2.set_title('CnCD')
 plt.savefig(plot_outpath, format='svg', dpi=300)
 
 ### Classification

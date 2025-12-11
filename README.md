@@ -34,7 +34,7 @@ uv pip install -r requirements.txt
 2. Merge with scores obtained in the previous step
 3. Look at correlation, pairwise comparisons of conditions
 4. Pool mating types together
-5. Calculate Δs (ScCD - CnCD)
+5. Calculate Δs (CnCD - ScCD)
 
 ## Classification
 [This script](./non-gyoza_scripts/classify_resistance.py) was used to classify mutants as resistant or sensitive.
