@@ -10,7 +10,7 @@ configfile: "config/config.yaml"
 # declare https://github.com/durr1602/gyoza as a module
 module gyoza:
     snakefile: 
-        github("durr1602/gyoza", path="workflow/Snakefile", tag="81f90bd")
+        github("durr1602/gyoza", path="workflow/Snakefile", tag="v1.2.0")
     config:
         config
 
