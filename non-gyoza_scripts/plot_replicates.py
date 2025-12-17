@@ -2,6 +2,7 @@
 
 This script is adapted from gyoza v1.2.0 scripts.plot_scores.py
 """
+
 import os
 import pandas as pd
 import numpy as np
@@ -56,13 +57,25 @@ def plot_replicate_scatter(df, spearman_df, outpath):
     outpath : str
         Path to save scatter plot as SVG (should end with ``.svg``).
     """
-    sns.set_theme(rc = {
-            'font.size':5,
-            'legend.title_fontsize':5, 'legend.fontsize':5,
-            'axes.labelsize':5,'axes.titlesize':5,
-            'xtick.labelsize':5, 'ytick.labelsize':5,
-            },
-            style="white")
+    sns.set_theme(
+        rc={
+            "font.family": "Arial",
+            "font.size": 5,
+            "legend.title_fontsize": 5,
+            "legend.fontsize": 5,
+            "axes.labelsize": 5,
+            "axes.titlesize": 5,
+            "xtick.labelsize": 5,
+            "ytick.labelsize": 5,
+            "xtick.major.pad": 2,
+            "ytick.major.pad": 2,
+            "xtick.bottom": True,
+            "ytick.left": True,
+            "xtick.major.size": 2,
+            "ytick.major.size": 2,
+        },
+        style="ticks",
+    )
 
     g = sns.lmplot(
         df,
@@ -77,9 +90,7 @@ def plot_replicate_scatter(df, spearman_df, outpath):
         scatter_kws={"s": 8, "alpha": 0.2},
     )
 
-    color_map = dict(zip(["T1", "T2", "T3"],
-                         sns.color_palette("mako",3)
-                         ))
+    color_map = dict(zip(["T1", "T2", "T3"], sns.color_palette("mako", 3)))
 
     for ax, attr in zip(g.axes.flat, g.col_names):
 
@@ -88,7 +99,7 @@ def plot_replicate_scatter(df, spearman_df, outpath):
         for j, (_, row) in enumerate(sub.iterrows()):
             ax.text(
                 0.05,
-                0.90 - 0.08 * j,   # vertical offset
+                0.90 - 0.08 * j,  # vertical offset
                 f'{row["Compared timepoints"]}: ρ={row["rho"]:.2f}',
                 color=color_map[row["Compared timepoints"]],
                 transform=ax.transAxes,
@@ -113,17 +124,13 @@ def main(df_files, outpath):
     """
     df = concatenate_df(df_files)
     df["Replicate"] = df["Replicate"].astype(str)
-    
+
     # Reshape dataframe
-    repwide = (
-        df
-        .pivot(
-            index=["Sample attributes", "Nham_aa", "aa_seq", "Compared timepoints"],
-            columns="Replicate",
-            values="s",
-        )
-        .reset_index()
-    )
+    repwide = df.pivot(
+        index=["Sample attributes", "Nham_aa", "aa_seq", "Compared timepoints"],
+        columns="Replicate",
+        values="s",
+    ).reset_index()
 
     # Rename sample attributes <> titles
     label_map = {
@@ -141,18 +148,17 @@ def main(df_files, outpath):
         "SC__alp__F3": "ScCD mat α F3",
     }
     repwide["Sample attributes"] = repwide["Sample attributes"].map(label_map)
-    
+
     # Spearman correlation
     stats_df = (
-        repwide.dropna(subset=["r1","r2"], how="any")
-        .groupby(["Sample attributes", "Compared timepoints"])
-        [["r1", "r2"]]
+        repwide.dropna(subset=["r1", "r2"], how="any")
+        .groupby(["Sample attributes", "Compared timepoints"])[["r1", "r2"]]
         .apply(lambda x: stats.spearmanr(x["r1"], x["r2"]))
         .apply(pd.Series)
         .rename(columns={0: "rho", 1: "pval"})
         .reset_index()
     )
-    
+
     plot_replicate_scatter(repwide, stats_df, outpath)
 
     return
@@ -160,8 +166,9 @@ def main(df_files, outpath):
 
 if __name__ == "__main__":
     import os
+
     filedir = "../results/df/agg_aa/"
     main(
         [os.path.join(filedir, f) for f in os.listdir(filedir)],
-        "../non-gyoza_results/graphs/replicates.svg"
+        "../non-gyoza_results/graphs/replicates.svg",
     )
