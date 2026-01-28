@@ -205,7 +205,7 @@ contact = pd.merge(contact,alignment)
 
 #%% Evolutionary couplings data
 evo = pd.read_excel('/home/alicia-pageau/Downloads/coupled_sites_environment_0.99.xlsx')
-evo = evo[['pos_alignment','alt_aa','site type']].fillna('not coupled') # set same coupling env for both species at aligned pos
+evo = evo[['pos_alignment','alt_aa','site type']].rename(columns={'alt_aa':'alt_AA'}).fillna('not coupled') # set same coupling env for both species at aligned pos
 
 
 #%% AA properties
