@@ -203,6 +203,11 @@ contact = pd.read_csv(f'{wkdir}features/conserved_contact.csv', index_col=0)
 contact = contact[contact['chain']=='A'].drop(columns=['chain','Species'])
 contact = pd.merge(contact,alignment)
 
+#%% Evolutionary couplings data
+evo = pd.read_excel('/home/alicia-pageau/Downloads/coupled_sites_environment_0.99.xlsx')
+evo = evo[['pos_alignment','alt_aa','site type']].fillna('not coupled') # set same coupling env for both species at aligned pos
+
+
 #%% AA properties
 aa = pd.read_table(f'{wkdir}features/aminoAcidProperties.txt')
 id_col = 'Aminoacid.1.letter'
@@ -243,6 +248,7 @@ ref_props = ref_props.rename(columns={'wt_Aminoacid.1.letter': 'wt_AA'})
 # fcy1_features['Species'] = 'SC'
 # fcy1_features = pd.merge(fcy1_features, alignment).drop(columns=['Species','wt_AA','position'])
 
+
 #%% Merge all features
 features = pd.merge(esm, ddg)
 features = pd.merge(features, gemme)
@@ -251,6 +257,7 @@ features = pd.merge(features, rsa)
 features = pd.merge(features, buriedness)
 features = pd.merge(features, zinc)
 features = pd.merge(features, contact)
+features = pd.merge(features, evo, how = 'left')
 features = pd.merge(features, alt_props, on='alt_AA')
 features = pd.merge(features, ref_props, on='wt_AA')
 #features = pd.merge(features, fcy1_features)
@@ -266,9 +273,21 @@ delta_df = pd.DataFrame(delta_df, columns=[f'delta_{col[4:]}' for col in prop_co
 features = pd.concat([features, delta_df], axis=1)
 features = features.drop_duplicates()
 
+# Compute features difference (ref CN - ref SC)
+wt_cols = [col for col in ref_props.columns if col != 'wt_AA']
+wide = features.pivot_table(index='pos_alignment', columns='Species', values=wt_cols, aggfunc='first')
+cn = wide.xs('CN', level='Species', axis=1)
+sc = wide.xs('SC', level='Species', axis=1)
+cn, sc = cn.align(sc, join='inner', axis=1)
+delta_df = (cn - sc).rename(columns=lambda c: f'wt_delta_{c[3:]}')
+delta_df = delta_df.reset_index().fillna(0)
+features = pd.merge(features, delta_df, on='pos_alignment')
+features = features.drop_duplicates()
+
 # Final ML features dataframe
-data_long = pd.merge(features,fcy1_dms_long, how='left')
+data_long = pd.merge(features, fcy1_dms_long, how='left')
 data_long.to_csv(f"{wkdir}features/FCY1_features.csv")
+
 
 #%% Features relation with epistasis
 
