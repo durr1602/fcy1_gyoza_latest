@@ -43,8 +43,8 @@ from imblearn.under_sampling import RandomUnderSampler
 
 #%% Prep data - Classification model (resistant/sensitive)
 # Define which species is training and which is orthologue
-model_species = 'CN'       # can be 'CN' or 'SC'
-orthologue_species = 'SC'  # reciprocal of model_species
+model_species = 'SC'       # can be 'CN' or 'SC'
+orthologue_species = {'CN': 'SC', 'SC': 'CN'}[model_species.upper()]
 
 # Load and clean the FCY1 mutation feature dataset
 df = pd.read_csv(f"{wkdir}/features/FCY1_features.csv", index_col=0)
@@ -417,7 +417,10 @@ def plot_box_by_metric(df, *, col_wrap=2, height=8, aspect=1.5, savepath=None):
     )
     g.set_axis_labels("", "Score (per fold)")
     for ax in g.axes.flatten():
-        ax.tick_params(axis='x', rotation=35)
+        ax.tick_params(axis='x', rotation=45)
+        ax.set_ylim(0.6,1)
+        for label in ax.get_xticklabels():
+                label.set_ha('right')
     plt.tight_layout()
     if savepath:
         plt.savefig(savepath, dpi=300, bbox_inches='tight')
@@ -438,20 +441,50 @@ def plot_heatmap_means(df, *, fmt='.3f', cmap='viridis', annot=True, savepath=No
     table = pivot.pivot(index='Metric', columns='Model', values='Fold Score')
 
     plt.figure(figsize=(max(16, 1.2*table.shape[1]), max(12, 0.8*table.shape[0])))
-    ax = sns.heatmap(table, cmap=cmap, annot=annot, fmt=fmt)
+    ax = sns.heatmap(table, cmap=cmap, annot=annot, fmt=fmt, vmax=1, vmin=0)
     ax.set_xlabel("Model")
     ax.set_ylabel("Score")
     plt.tight_layout()
     if savepath:
         plt.savefig(savepath, dpi=300, bbox_inches='tight')
    
+def plot_heatmap_train(df, *, fmt='.3f', cmap='viridis', annot=True, savepath=None):
+    pivot = (df
+             .groupby(['Metric', 'Model'], as_index=False)['Train'].first())
+    table = pivot.pivot(index='Metric', columns='Model', values='Train')
 
+    plt.figure(figsize=(max(16, 1.2*table.shape[1]), max(12, 0.8*table.shape[0])))
+    ax = sns.heatmap(table, cmap=cmap, annot=annot, fmt=fmt, vmax=1, vmin=0)
+    ax.set_xlabel("Model")
+    ax.set_ylabel("Score")
+    plt.tight_layout()
+    if savepath:
+        plt.savefig(savepath, dpi=300, bbox_inches='tight')
+
+def plot_heatmap_test(df, *, fmt='.3f', cmap='viridis', annot=True, savepath=None):
+    pivot = (df
+             .groupby(['Metric', 'Model'], as_index=False)['Test'].first())
+    table = pivot.pivot(index='Metric', columns='Model', values='Test')
+
+    plt.figure(figsize=(max(16, 1.2*table.shape[1]), max(12, 0.8*table.shape[0])))
+    ax = sns.heatmap(table, cmap=cmap, annot=annot, fmt=fmt, vmax=1, vmin=0)
+    ax.set_xlabel("Model")
+    ax.set_ylabel("Score")
+    plt.tight_layout()
+    if savepath:
+        plt.savefig(savepath, dpi=300, bbox_inches='tight')
+        
 # Boxplot across CV folds
 plot_box_by_metric(results_df_long, savepath=f'figures/boxplots_metrics_phenotype_prediction_{model_species}.png')
 
 # Heatmap of mean fold scores
 plot_heatmap_means(results_df_long, savepath=f'figures/heatmaps_means_metrics_phenotype_prediction_{model_species}.png')
 
+# Heatmap of train scores
+plot_heatmap_train(results_df_long, savepath='figures/heatmaps_train_metrics_epistasis_prediction.png')
+
+# Heatmap of test scores
+plot_heatmap_test(results_df_long, savepath='figures/heatmaps_train_metrics_epistasis_prediction.png')
 
 #%% Best model performance analysis
 
@@ -464,7 +497,7 @@ proba_train = best_model.predict_proba(X_model_train)
 pred_test = best_model.predict(X_model_test)
 proba_test = best_model.predict_proba(X_model_test)
 
-# Orthologue set (SC)
+# Orthologue set
 pred_ortho = best_model.predict(X_ortho)
 proba_ortho = best_model.predict_proba(X_ortho)
 

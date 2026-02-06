@@ -15,7 +15,7 @@ from scipy.spatial.distance import squareform
 
 import seaborn as sns
 import matplotlib.pyplot as plt
-from scipy.stats import pearsonr, ttest_ind
+from scipy.stats import pearsonr, ttest_ind, chi2_contingency
 from statsmodels.stats.multitest import multipletests
 from sklearn.preprocessing import StandardScaler
 
@@ -279,7 +279,7 @@ wide = features.pivot_table(index='pos_alignment', columns='Species', values=wt_
 cn = wide.xs('CN', level='Species', axis=1)
 sc = wide.xs('SC', level='Species', axis=1)
 cn, sc = cn.align(sc, join='inner', axis=1)
-delta_df = (cn - sc).rename(columns=lambda c: f'wt_delta_{c[3:]}')
+delta_df = (cn - sc).rename(columns=lambda c: f'delta_wt_{c[3:]}')
 delta_df = delta_df.reset_index().fillna(0)
 features = pd.merge(features, delta_df, on='pos_alignment')
 features = features.drop_duplicates()
@@ -290,6 +290,13 @@ data_long.to_csv(f"{wkdir}features/FCY1_features.csv")
 
 
 #%% Features relation with epistasis
+
+# Check link between evo coupling data and epistasis
+table = pd.crosstab(data_long['fdr_epistasis'], data_long['site type'])  # both categorical
+chi2, p, dof, expected = chi2_contingency(table)
+
+print(table)
+print("chi2 =", chi2, "p =", p)
 
 # Split numeric features into two groups based on epistasis ---
 df_num = (data_long.select_dtypes(include=['number'])
