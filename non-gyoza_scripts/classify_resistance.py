@@ -14,6 +14,7 @@ plt.rcParams["svg.fonttype"] = "none"
 
 ### Output
 df_outpath = "../non-gyoza_results/df/resistance_labels.csv"
+missense_outpath = "../non-gyoza_results/df/missense.csv"
 thresh_outpath = "../non-gyoza_results/graphs/res_thresh.svg"
 upset_outpath = "../non-gyoza_results/graphs/upsetplot.svg"
 
@@ -70,6 +71,10 @@ missense = df[
     (df.alt_aa != df.CN__wtaa) & (df.alt_aa != df.SC__wtaa) & (df.alt_aa != "*")
 ]
 noNA = missense.dropna(subset=["CN__label", "SC__label"])
+
+# Export
+noNA.to_csv(missense_outpath, index=False)
+
 bincat = (
     noNA[["CN__label", "SC__label"]]
     .replace(parse_dict)
