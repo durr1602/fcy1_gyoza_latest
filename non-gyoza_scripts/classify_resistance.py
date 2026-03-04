@@ -14,7 +14,7 @@ plt.rcParams["svg.fonttype"] = "none"
 
 ### Output
 df_outpath = "../non-gyoza_results/df/resistance_labels.csv"
-missense_outpath = "../non-gyoza_results/df/missense.csv"
+noWT_outpath = "../non-gyoza_results/df/noWT.csv"
 thresh_outpath = "../non-gyoza_results/graphs/res_thresh.svg"
 upset_outpath = "../non-gyoza_results/graphs/upsetplot.svg"
 
@@ -66,17 +66,15 @@ df.to_csv(df_outpath, index=False)
 
 ## UpsetPlot
 parse_dict = {"resistant": True, "sensitive": False}
-ScnoWT = df[(df.alt_aa != df.SC__wtaa)]
-missense = df[
-    (df.alt_aa != df.CN__wtaa) & (df.alt_aa != df.SC__wtaa) & (df.alt_aa != "*")
-]
-noNA = missense.dropna(subset=["CN__label", "SC__label"])
+noWT = df[(df.alt_aa != df.CN__wtaa) & (df.alt_aa != df.SC__wtaa)].dropna(
+    subset=["CN__label", "SC__label"]
+)
 
 # Export
-noNA.to_csv(missense_outpath, index=False)
+noWT.to_csv(noWT_outpath, index=False)
 
 bincat = (
-    noNA[["CN__label", "SC__label"]]
+    noWT[["CN__label", "SC__label"]]
     .replace(parse_dict)
     .rename(columns={"CN__label": "CnCD", "SC__label": "ScCD"})
 )
