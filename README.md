@@ -2,9 +2,7 @@
 
 ## gyōza
 
-The first step was to analyze the DMS dataset with [gyōza](https://github.com/durr1602/gyoza)
-
-This was done by `snakeploy`ing gyōza v1.2.0.
+The first step was to analyze the DMS dataset with [gyōza v1.2.0](https://github.com/durr1602/gyoza)
 
 Read count threshold at T0 was set at `50`, which means only variants (amino acid sequences) which had more than `50` reads in **all** T0 replicates were used to calculate an average selection coefficient across replicates.
 
@@ -24,6 +22,7 @@ python -m ipykernel install --user --name=fcy1_env
 ```
 
 ## Plot correlation between replicates
+
 [This script](./non-gyoza_scripts/plot_replicates.py) was used to plot correlation between replicates at each time point, using gyōza-generated data.
 
 ## Regression on overlaps between fragments
@@ -36,6 +35,7 @@ python -m ipykernel install --user --name=fcy1_env
 1. Keep the median value for overlaps: we now have a single resistance score for all variants across conditions, conditions being ScCD mat a/α and CnCD mat a/α
 
 ## Compare species and mating types
+
 [This notebook](./non-gyoza_notebooks/correlation_between_species.ipynb) was used to:
 1. Import the protein sequence alignment
 1. Merge with scores obtained in the previous step
@@ -46,6 +46,7 @@ python -m ipykernel install --user --name=fcy1_env
 1. Plot correlation between differences in scores for matching mating types
 
 ## Classification
+
 [This script](./non-gyoza_scripts/classify_resistance.py) was used to classify mutants as resistant or sensitive.
 
 For each species separately, a threshold was set 2 standard deviations below the average score of nonsense mutants.
@@ -54,6 +55,7 @@ Any mutant with a score above this threshold was classified as "resistant", othe
 At this stage, we then excluded substitutions introducing the wild-type residue of either species (to prevent wild-type redundancy in the dataset) and plotted the intersection between resistant mutants of both species. The same dataset was then used to assess epistasis at conserved vs divergent sites.
 
 ## Heatmaps + selection of mutants
+
 [This notebook](./non-gyoza_notebooks/select_mutants.ipynb) was used to:
 1. Plot heatmaps:
     1. Resistance scores for each species
@@ -62,7 +64,16 @@ At this stage, we then excluded substitutions introducing the wild-type residue 
 1. Manually select mutants for further characterization in the lab
 
 ## Compare with a previous study
+
 [This notebook](./non-gyoza_notebooks/NEE_validations.ipynb) was used to compare the resistance scores to DMS data from [Després et al (2022) Nature Ecology & Evolution](https://www.nature.com/articles/s41559-022-01846-4) (Table S6).
 
 ## Effect of conservation on epistasis
+
 [This notebook](./non-gyoza_notebooks/conservation.ipynb) was used to compare conserved vs divergent sites.
+
+## Fit global epistasis model
+
+[This notebook](./non-gyoza_notebooks/global_epistasis_base_model_fitting.ipynb) was used to fit a global epistasis model, implemented with [multidms v1.2.0](https://github.com/matsengrp/multidms), to identify cases of specific epistasis.
+
+> [!WARNING]
+> This section is currently under construction
