@@ -44,9 +44,7 @@ from imblearn.under_sampling import RandomUnderSampler
 
 from tqdm.auto import tqdm
 
-
 from matplotlib.colors import LinearSegmentedColormap
-
 
 
 #%% Prep data - Classification model (resistant/sensitive)
@@ -633,35 +631,26 @@ ortho_df[f'confusion_matrix_{model_species}_model'] = np.select(conditions, labe
 
 ## Merge model and ortho back into a single DataFrame
 data = pd.concat([model_df, ortho_df], axis=0).reset_index(drop=True)
+data = pd.merge(data, df)
 data.to_csv(f"{wkdir}/FCY1_{model_species}_model_results.csv")
 
 #%% Analyse model result
 
 data = pd.read_csv(f"{wkdir}/FCY1_{model_species}_model_results.csv")
-data = data[(data['Species']==f'{model_species}') & (data['dataset'] == 'test')]#& (data['label'] == 'resistant')]
-
-contingency_table = pd.crosstab(data['fdr_epistasis'], data[f'prediction_{model_species}_model'])
-print(contingency_table)
+data = data[(data['Species']==f'{orthologue_species}')] #& (data['dataset'] == 'test')]#& (data['label'] == 'resistant')]
 
 # Perform chi-square test
 from scipy.stats import chi2_contingency
+contingency_table = pd.crosstab(data['fdr_epistasis'], data[f'prediction_{model_species}_model'])
 chi2, p, dof, expected = chi2_contingency(contingency_table)
 print(f"Chi-square statistic: {chi2}")
 print(f"P-value: {p}")
 
-contingency_table.plot(kind='bar', stacked=True, figsize=(6, 6), color=['skyblue', 'salmon'])
-#plt.title('Prediction Outcomes by Epistasis')
-plt.ylabel('Count')
-plt.xlabel('Epistasis')
-plt.legend(title='Prediction', loc='upper right')
-plt.tight_layout()
-plt.show()
-
 # Normalize the contingency table by rows to get proportions
 proportion_table = contingency_table.div(contingency_table.sum(axis=1), axis=0)
 
+# Epistatic variant proportion stacked bar plot
 proportion_table.plot(kind='bar', stacked=True, figsize=(6, 6), color=['skyblue', 'salmon'])
-#plt.title('Proportion of Prediction Outcomes by Epistasis')
 plt.ylabel('Proportion')
 plt.xlabel('Epistasis')
 plt.legend(title='Prediction', bbox_to_anchor=(1, 0.5))
@@ -669,29 +658,23 @@ plt.ylim(0, 1)  # Ensure the y-axis is proportion-based
 plt.tight_layout()
 plt.show()
 
-#############
-test = pd.merge(data, df)
 
-fig, ax = plt.subplots(figsize=(6, 5))
-    
 # Violin plot with transparency
+fig, ax = plt.subplots(figsize=(6, 5))
 sns.violinplot(
-    data=test, x=f"confusion_matrix_{model_species}_model", y='phenotype', 
+    data=data, x=f"confusion_matrix_{model_species}_model", y='phenotype', 
     palette=['darkgray','red'], alpha=0.5, ax=ax,
     order=["TS", "FR", "TR", "FS"]
 )
-    
-# Strip plot with transparency overlaid
+
 sns.stripplot(
-    data=test, x=f"confusion_matrix_{model_species}_model", y='phenotype', 
+    data=data, x=f"confusion_matrix_{model_species}_model", y='phenotype', 
     palette=['darkgray','red'], alpha=0.7, ax=ax,
     edgecolor='gray', linewidth=0.5,
     order=["TS", "FR", "TR", "FS"]
 )
 
 ax.set_xticklabels(["True Sensitive", "False Resistant", "True Resistant", "False Sensitive"])
-    
-# Rotate x-ticks for readability
 plt.xticks(rotation=45, ha='right', rotation_mode='anchor')
 plt.xlabel("Prediction outcome")
 plt.ylabel("Selection coefficient")
