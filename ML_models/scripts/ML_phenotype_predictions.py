@@ -51,7 +51,7 @@ from matplotlib.colors import LinearSegmentedColormap
 
 #%% Prep data - Classification model (resistant/sensitive)
 # Define which species is training and which is orthologue
-model_species = 'SC'       # can be 'CN' or 'SC'
+model_species = 'CN'       # can be 'CN' or 'SC'
 orthologue_species = {'CN': 'SC', 'SC': 'CN'}[model_species.upper()]
 
 # Load and clean the FCY1 mutation feature dataset
@@ -70,8 +70,8 @@ data = data.drop(columns=[col for col in data.columns if col.startswith("wt_")])
 data['label'] = data['label'].map({'resistant': 1, 'sensitive': 0})
 
 # Train/test split the data for each species
-model_df = data[data['Species'] == model_species].copy()#.reset_index(drop=True)
-ortho_df = data[data['Species'] == orthologue_species].copy()#.reset_index(drop=True)
+model_df = data[data['Species'] == model_species].copy()
+ortho_df = data[data['Species'] == orthologue_species].copy()
 SC = data[data['Species'] == 'SC']
 CN = data[data['Species'] == 'CN']
 
@@ -84,49 +84,6 @@ y_model = model_df['label']
 y_ortho = ortho_df['label']
 
 X_model_train, X_model_test, y_model_train, y_model_test = train_test_split(X_model, y_model, test_size=0.25, train_size=0.75, random_state=42)
-
-## Class imbalance plot
-label_map = {1: "Resistant", 0: "Sensitive"}
-labels = y_model_train.map(label_map)
-
-# Compute counts and percentages
-counts = labels.value_counts()
-perc = (counts / counts.sum() * 100).round(0).astype(int)
-
-df_plot = (
-    pd.DataFrame({
-        "Class": counts.index,
-        "Count": counts.values,
-        "Percent": perc.values
-    })
-)
-
-sns.set(style="whitegrid", context="talk")
-plt.figure(figsize=(6, 4), dpi=300)
-ax = sns.barplot(
-    data=df_plot,
-    x="Class",
-    y="Count",
-)
-
-# Show % class proportion above bars
-for i, row in df_plot.iterrows():
-    ax.text(
-        i,
-        row["Count"],
-        f"{row['Percent']}%",
-        ha="center", va="bottom",
-        fontsize=12,
-        weight="bold",
-        color="black",
-        fontstyle="normal"
-    )
-
-ax.set_xlabel("")
-ax.set_ylabel("Number of variants")
-sns.despine()
-plt.tight_layout()
-plt.show()
 
 #%% Classification model selection
 
@@ -499,6 +456,7 @@ proba_test = best_model.predict_proba(X_model_test)
 pred_ortho = best_model.predict(X_ortho)
 proba_ortho = best_model.predict_proba(X_ortho)
 
+# Print performance metrics
 print("Accuracy on train set: %0.2f %%" % (100 * accuracy_score(y_model_train, pred_train)))
 print("Accuracy on test set: %0.2f %%" % (100 * accuracy_score(y_model_test, pred_test)))
 print("Accuracy on orthologue set: %0.2f %%" % (100 * accuracy_score(y_ortho, pred_ortho)))
@@ -519,7 +477,8 @@ print(classification_report(y_model_train, pred_train))
 print(classification_report(y_model_test, pred_test))
 print(classification_report(y_ortho, pred_ortho))
 
-# Compute confusion matrix for the training set
+## Compute confusion matrix
+# Training set
 cm_train = confusion_matrix(y_model_train, pred_train)
 
 categories = ['Sensitive','Resistant']
@@ -533,8 +492,7 @@ plt.xlabel('Predicted label')
 plt.title('Phenotype model\nTrain')
 plt.savefig(f'figures/confusion_matrix_train_{model_species}.png', dpi=300, bbox_inches='tight')
 
-
-# Compute confusion matrix for the testing set
+# Test set
 cm_test = confusion_matrix(y_model_test, pred_test)
 
 categories = ['Sensitive','Resistant']
@@ -548,8 +506,7 @@ plt.xlabel('Predicted label')
 plt.title('Phenotype model\nTest')
 plt.savefig(f'figures/confusion_matrix_test_{model_species}.png', dpi=300, bbox_inches='tight')
 
-
-# Compute confusion matrix for the orthologue set
+# Orthologue set
 cm_ortho = confusion_matrix(y_ortho, pred_ortho)
 
 categories = ['Sensitive','Resistant']
@@ -563,7 +520,7 @@ plt.xlabel('Predicted label')
 plt.title('Phenotype model\nPredict Ortho')
 plt.savefig(f'figures/confusion_matrix_pred_{orthologue_species}.png', dpi=300, bbox_inches='tight')
 
-# Plot precision-recall curve for the testing set
+## Plot precision-recall curve for the testing set
 precision, recall, _ = precision_recall_curve(y_model_test, proba_test[:, 1])
 display = PrecisionRecallDisplay.from_predictions(
     y_model_test, proba_test[:, 1], name="Balanced Random Forest", plot_chance_level=True
@@ -577,7 +534,8 @@ plt.ylabel("Precision", fontsize=10)
 plt.savefig(f'figures/precision_recall_curve_{model_species}_model.png', dpi=300, bbox_inches='tight')
 plt.show()
 
-# Compute shap values on the testing set
+## Compute Shap values 
+# Test set
 shap.initjs()
 X_scaled = pd.DataFrame(
     best_model.named_steps['transformation'].transform(X_model_test),
@@ -593,7 +551,7 @@ shap.dependence_plot('ddG_stability_HM', shap_values.values[...,1], X_scaled)
 shap.dependence_plot('esm_score', shap_values.values[...,1], X_scaled)
 shap.dependence_plot('RSA', shap_values.values[...,1], X_scaled)
 
-# Compute shap values on the orthologue set 
+# Orthologue set 
 shap.initjs()
 X_ortho_scaled = pd.DataFrame(
     best_model.named_steps['transformation'].transform(X_ortho),
@@ -645,94 +603,8 @@ model_df[f'confusion_matrix_{model_species}_model'] = np.select(conditions, labe
 
 
 
-# Shap plot for correctly classify epistaic mutant
-model_df_test = model_df.loc[X_model_test.index].copy()
-mask = (
-    (model_df_test[f'prediction_{model_species}_model'] == 'classified') &
-    (model_df_test[f'predicted_label_{model_species}_model'] == 'resistant') &
-    (model_df_test['fdr_epistasis'] == 'yes') &
-    (model_df_test['dataset'] == 'test') 
-)
-mask_np = mask.to_numpy()
-
-exp_subset = shap_values[mask_np]
-X_subset = X_scaled.loc[mask_np]
-title_parts = []
-
-if (model_df_test.loc[mask_np][f'prediction_{model_species}_model'] == 'classified').any():
-    title_parts.append("correctly classified")
-else:
-    title_parts.append("missclassified")
-
-if (model_df_test.loc[mask_np][f'predicted_label_{model_species}_model'] == 'resistant').any():
-    title_parts.append("resistant")
-else:
-    title_parts.append("sensitive")
-
-if (model_df_test.loc[mask_np]['fdr_epistasis'] == 'yes').any():
-    title_parts.append("epistatic mutants")
-
-if (model_df_test.loc[mask_np]['dataset'] == 'test').any():
-    title_parts.append("(test set)")
-
-plot_title = "SHAP values for " + " ".join(title_parts)
-shap.summary_plot(exp_subset.values[...,1], X_subset, max_display=10,feature_names=X_subset.columns, show=False)
-plt.title(plot_title, fontsize=14)
-plt.show()
-
-# SHAP plot selected mutant
-selected_mutant = {
-    'pos_alignment': [43, 99, 103, 121, 135, 150, 152],
-    'alt_AA': ['D', 'S', 'T', 'E', 'K', 'Y', 'G'],
-}
-selected_mutant = pd.DataFrame(selected_mutant)
-selected_mutant['Species'] = model_species
-
-selected_mutant_index = (
-    id_index
-    .reset_index()  # met l'index courant dans une colonne "index"
-    .merge(selected_mutant, on=['pos_alignment', 'alt_AA','Species'], how='inner')
-    ['index']
-    .tolist()
-)
-
-X_scaled = pd.DataFrame(
-    best_model.named_steps['transformation'].transform(X_model),
-    columns=X_model.columns, index=X_model.index
-)
-explainer = shap.Explainer(best_model.named_steps[list(best_model.named_steps)[-1]])
-shap_values_all = explainer(X_scaled)
-
-for idx in selected_mutant_index:
-    # Retrieve mutation details
-    wt_AA = id_index.loc[idx, 'wt_AA']
-    position = id_index.loc[idx, 'position']
-    alt_AA = id_index.loc[idx, 'alt_AA']
-    label = model_df.loc[idx, 'label']
-    prediction = model_df.loc[idx, f'prediction_{model_species}_model']
-
-    # Create the title
-    mutation_title = f"Mutation: {wt_AA}{position}{alt_AA} | {prediction}\nTrue label : {label}"
-    print(mutation_title)
-    
-    # Generate SHAP waterfall plot
-    print(idx)
-    plt.title(mutation_title)
-    row_pos = X_scaled.index.get_loc(idx)
-    
-    shap.waterfall_plot(
-        shap.Explanation(
-            values=shap_values_all.values[row_pos, :, 1], 
-            base_values=explainer.expected_value[1], 
-            data=X_model.iloc[row_pos, :],
-            feature_names=X_scaled.columns
-        )
-    )
-
-    plt.show()
-
 ## Orthologue dataset
-ortho_df = ortho_df.copy()#.reset_index(drop=True)
+ortho_df = ortho_df.copy()
 
 # Add predicted labels and probabilities
 ortho_df[f'predicted_label_{model_species}_model'] = pred_ortho
@@ -758,80 +630,6 @@ conditions = [
 ]
 ortho_df[f'confusion_matrix_{model_species}_model'] = np.select(conditions, labels, default='unknown')
 
-# Shap plot for correctly classify epistaic mutant
-ortho_df_shap = ortho_df.loc[X_ortho.index].copy()
-mask = (
-    (ortho_df_shap[f'prediction_{model_species}_model'] == 'classified') &
-    (ortho_df_shap[f'predicted_label_{model_species}_model'] == 'resistant') &
-    (ortho_df_shap['fdr_epistasis'] == 'yes')
-)
-mask_np = mask.to_numpy()
-
-exp_ortho_subset = shap_values_ortho[mask_np]
-X_ortho_subset = X_ortho_scaled.loc[mask_np]
-title_parts = []
-
-if (ortho_df_shap.loc[mask_np][f'prediction_{model_species}_model'] == 'classified').any():
-    title_parts.append("correctly classified")
-else:
-    title_parts.append("missclassified")
-
-if (ortho_df_shap.loc[mask_np][f'predicted_label_{model_species}_model'] == 'resistant').any():
-    title_parts.append("resistant")
-else:
-    title_parts.append("sensitive")
-
-if (ortho_df_shap.loc[mask_np]['fdr_epistasis'] == 'yes').any():
-    title_parts.append("epistatic mutants")
-
-plot_title = "SHAP values for " + " ".join(title_parts) + " (ortho set)"
-shap.summary_plot(exp_ortho_subset.values[...,0], X_ortho_subset, max_display=10,feature_names=X_ortho_subset.columns,show=False)
-plt.title(plot_title, fontsize=14)
-plt.show()
-
-# SHAP plot selected mutant
-selected_mutant = {
-    'pos_alignment': [43, 99, 103, 121, 135, 150, 152],
-    'alt_AA': ['D', 'S', 'T', 'E', 'K', 'Y', 'G'],
-}
-selected_mutant = pd.DataFrame(selected_mutant)
-selected_mutant['Species'] = orthologue_species
-
-selected_mutant_index = (
-    id_index
-    .reset_index()  # met l'index courant dans une colonne "index"
-    .merge(selected_mutant, on=['pos_alignment', 'alt_AA','Species'], how='inner')
-    ['index']
-    .tolist()
-)
-
-for idx in selected_mutant_index:
-    # Retrieve mutation details
-    wt_AA = id_index.loc[idx, 'wt_AA']
-    position = id_index.loc[idx, 'position']
-    alt_AA = id_index.loc[idx, 'alt_AA']
-    label = ortho_df.loc[idx, 'label']
-    prediction = ortho_df.loc[idx, f'prediction_{model_species}_model']
-
-    # Create the title
-    mutation_title = f"Mutation: {wt_AA}{position}{alt_AA} | {prediction}\nTrue label : {label}"
-    print(mutation_title)
-    
-    # Generate SHAP waterfall plot
-    print(idx)
-    plt.title(mutation_title)
-    row_pos = X_ortho_scaled.index.get_loc(idx)
-    
-    shap.waterfall_plot(
-        shap.Explanation(
-            values=shap_values_ortho.values[row_pos, :, 1], 
-            base_values=explainer.expected_value[1], 
-            data=X_ortho.iloc[row_pos, :],
-            feature_names=X_ortho_scaled.columns
-        )
-    )
-
-    plt.show()
 
 ## Merge model and ortho back into a single DataFrame
 data = pd.concat([model_df, ortho_df], axis=0).reset_index(drop=True)
@@ -871,35 +669,6 @@ plt.ylim(0, 1)  # Ensure the y-axis is proportion-based
 plt.tight_layout()
 plt.show()
 
-## Features
-features = ["ddG_stability_HM", 'gemme','esm_score', 'RSA', f'prob_class_0_{model_species}_model']
-for feature in features:
-    fig, ax = plt.subplots(figsize=(10, 5))
-    
-    # Violin plot with transparency
-    sns.violinplot(
-        data=data, x=f"confusion_matrix_{model_species}_model", y=feature, hue="fdr_epistasis",
-        palette=['darkgray','red'], dodge=True, alpha=0.5, ax=ax
-    )
-    
-    # Strip plot with transparency overlaid
-    sns.stripplot(
-        data=data, x=f"confusion_matrix_{model_species}_model", y=feature, hue="fdr_epistasis",
-        palette=['darkgray','red'], dodge=True, alpha=0.7, ax=ax,
-        edgecolor='gray', linewidth=0.5
-    )
-    
-    # Remove double legends
-    handles, labels = ax.get_legend_handles_labels()
-    unique_labels = list(dict(zip(labels, handles)).values())
-    ax.legend(unique_labels, labels[:len(unique_labels)])
-    
-    # Rotate x-ticks for readability
-    plt.xticks(rotation=45, ha='right', rotation_mode='anchor')
-    sns.set(font_scale=1)
-    plt.show()
-
-
 #############
 test = pd.merge(data, df)
 
@@ -928,162 +697,5 @@ plt.xlabel("Prediction outcome")
 plt.ylabel("Selection coefficient")
 sns.set(font_scale=1)
 plt.show()
-
-# Plot selection coef vs model probability (confidence)
-
-sns.scatterplot(data=test, 
-                x=f'prob_class_1_{model_species}_model', 
-                y='phenotype', hue = 'fdr_epistasis')
-plt.show()
-
-#############
-test = pd.merge(data, df)
-
-fig, ax = plt.subplots(figsize=(6, 5))
-    
-# Violin plot with transparency
-sns.violinplot(
-    data=test, x=f"confusion_matrix_{model_species}_model", y='phenotype', 
-    palette=['darkgray','red'], alpha=0.5, ax=ax,
-    order=["TS", "FR", "TR", "FS"]
-)
-    
-# Strip plot with transparency overlaid
-sns.stripplot(
-    data=test, x=f"confusion_matrix_{model_species}_model", y='phenotype', 
-    palette=['darkgray','red'], alpha=0.7, ax=ax,
-    edgecolor='gray', linewidth=0.5,
-    order=["TS", "FR", "TR", "FS"]
-)
-
-ax.set_xticklabels(["True Sensitive", "False Resistant", "True Resistant", "False Sensitive"])
-    
-# Rotate x-ticks for readability
-plt.xticks(rotation=45, ha='right', rotation_mode='anchor')
-plt.xlabel("Prediction outcome")
-plt.ylabel("Selection coefficient")
-sns.set(font_scale=1)
-plt.show()
-
-#############
-test = pd.merge(data, df)
-
-fig, ax = plt.subplots(figsize=(6, 5))
-    
-# Violin plot with transparency
-sns.violinplot(
-    data=test, x=f"confusion_matrix_{model_species}_model", y='shift_CN', hue = 'label', 
-    alpha=0.5, ax=ax,
-    order=["TS", "FR", "TR", "FS"]
-)
-    
-# Strip plot with transparency overlaid
-sns.stripplot(
-    data=test, x=f"confusion_matrix_{model_species}_model", y='shift_CN', hue = 'label', 
-    alpha=0.7, ax=ax,
-    edgecolor='gray', linewidth=0.5,
-    order=["TS", "FR", "TR", "FS"]
-)
-
-ax.set_xticklabels(["True Sensitive", "False Resistant", "True Resistant", "False Sensitive"])
-    
-# Rotate x-ticks for readability
-plt.xticks(rotation=45, ha='right', rotation_mode='anchor')
-plt.xlabel("Prediction outcome")
-plt.ylabel("delta Selection coefficient")
-sns.set(font_scale=1)
-plt.show()
-
-# Plot selection coef vs model probability (confidence)
-
-sns.scatterplot(data=test, 
-                x=f'prob_class_1_{model_species}_model', 
-                y='phenotype', hue = 'fdr_epistasis')
-plt.show()
-
-
-# Plot selection coef vs esm score
-sns.scatterplot(data=test, 
-                x='esm_score', 
-                y='phenotype', hue = f'prob_class_1_{model_species}_model')
-plt.show()
-import numpy as np
-import pandas as pd
-from scipy.stats import mannwhitneyu, brunnermunzel
-
-# --- 1) Extract groups ---
-TS = test.loc[test[f"confusion_matrix_{model_species}_model"]=="TS", "phenotype"].dropna().to_numpy()
-TR = test.loc[test[f"confusion_matrix_{model_species}_model"]=="TR", "phenotype"].dropna().to_numpy()
-FR = test.loc[test[f"confusion_matrix_{model_species}_model"]=="FR", "phenotype"].dropna().to_numpy()
-FS = test.loc[test[f"confusion_matrix_{model_species}_model"]=="FS", "phenotype"].dropna().to_numpy()
-
-# --- 2) Directional MannWhitney U tests ---
-# Hypotheses (edit if your phenotype direction is opposite):
-# H1a: FR > TS  → put smaller/expected-lower first and use alternative='less'
-mw_TS_FR = mannwhitneyu(TS, FR, alternative='less')
-
-# H1b: FS < TR  → put smaller/expected-lower first and use alternative='less'
-mw_FS_TR = mannwhitneyu(FS, TR, alternative='less')
-
-print("MannWhitney U (TS vs FR, H1: TS < FR):", mw_TS_FR)
-print("MannWhitney U (FS vs TR, H1: FS < TR):", mw_FS_TR)
-
-# --- 3) Optional: BrunnerMunzel (robust to unequal variances) ---
-bm_TS_FR = brunnermunzel(TS, FR, alternative='less')
-bm_FS_TR = brunnermunzel(FS, TR, alternative='less')
-
-print("BrunnerMunzel (TS vs FR, H1: TS < FR):", bm_TS_FR)
-print("BrunnerMunzel (FS vs TR, H1: FS < TR):", bm_FS_TR)
-
-# --- 4) Effect size: Cliff's delta (non-parametric) ---
-def cliffs_delta(x, y):
-    x = np.asarray(x); y = np.asarray(y)
-    diffs = x[:, None] - y[None, :]
-    n = x.size * y.size
-    delta = (np.sum(diffs > 0) - np.sum(diffs < 0)) / n
-    return delta  # in [-1, 1]; sign>0 means x>y, <0 means x<y
-
-cd_TS_FR = cliffs_delta(TS, FR)  # expect negative if TS < FR
-cd_FS_TR = cliffs_delta(FS, TR)  # expect negative if FS < TR
-
-print(f"Cliff's δ (TS vs FR): {cd_TS_FR:.3f}")
-print(f"Cliff's δ (FS vs TR): {cd_FS_TR:.3f}")
-
-# Rule of thumb for |δ|: 0.147 small, 0.33 medium, 0.474 large
-# (useful to report alongside p-values)
-
-# --- 5) Multiple-testing correction (BenjaminiHochberg FDR) ---
-def fdr_bh(pvals):
-    p = np.asarray(pvals, dtype=float)
-    m = p.size
-    order = np.argsort(p)
-    ranked = p[order]
-    adj_ranked = np.minimum.accumulate((m / np.arange(m, 0, -1)) * ranked[::-1])[::-1]
-    adj = np.empty_like(adj_ranked)
-    adj[order] = np.clip(adj_ranked, 0, 1)
-    return adj
-
-raw_p = [mw_TS_FR.pvalue, mw_FS_TR.pvalue]
-adj_p = fdr_bh(raw_p)
-print(f"Raw p-values: {raw_p}")
-print(f"FDR-adjusted p-values (BH): {adj_p.tolist()}")
-
-## Check if misclassified are at specific position
-data = pd.read_csv(f"{wkdir}/FCY1_{model_species}_model_results.csv")
-data = data[(data['Species']==f'{orthologue_species}')]
-
-out = (
-    data
-    .assign(is_miss=lambda d: d[f'prediction_{model_species}_model'].eq('missclassified').astype(int),
-            is_epi=lambda d: d['fdr_epistasis'].eq('yes').astype(int))
-    .groupby('pos_alignment', dropna=False)
-    .agg(
-        n=('pos_alignment', 'size'),
-        pct_miss=('is_miss', lambda s: s.mean() * 100),
-        pct_epi=('is_epi', lambda s: s.mean() * 100)
-    )
-    .reset_index()
-)
-
 
 

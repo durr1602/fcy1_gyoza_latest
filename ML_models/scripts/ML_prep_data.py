@@ -13,14 +13,6 @@ import numpy as np
 from scipy.cluster.hierarchy import linkage, fcluster
 from scipy.spatial.distance import squareform
 
-import seaborn as sns
-import matplotlib.pyplot as plt
-from scipy.stats import pearsonr, ttest_ind, chi2_contingency
-from statsmodels.stats.multitest import multipletests
-from sklearn.preprocessing import StandardScaler
-
-
-
 wkdir = '/home/alicia-pageau/Documents/antifungal_project/comparative_dms_fcy1/github/fcy1_gyoza_latest/ML_models/'
 os.chdir(wkdir)
 
@@ -288,91 +280,3 @@ features = features.drop_duplicates()
 # Final ML features dataframe
 data_long = pd.merge(features, fcy1_dms_long, how='left')
 data_long.to_csv(f"{wkdir}features/FCY1_features.csv")
-
-
-#%% Features relation with epistasis
-
-# Check link between evo coupling data and epistasis
-table = pd.crosstab(data_long['fdr_epistasis'], data_long['site type'])  # both categorical
-chi2, p, dof, expected = chi2_contingency(table)
-
-print(table)
-print("chi2 =", chi2, "p =", p)
-
-# Split numeric features into two groups based on epistasis ---
-df_num = (data_long.select_dtypes(include=['number'])
-          .drop(columns=['pos_alignment', 'shift_CN', 'position', 'phenotype'], errors='ignore'))
-df_num = df_num.loc[:, ~df_num.columns.str.startswith(('alt_', 'wt_'))]
-
-group1 = df_num[data_long['fdr_epistasis'] == "yes"]   # epistatic mutations
-group2 = df_num[data_long['fdr_epistasis'] == "no"]    # non-epistatic mutations
-
-# Run independent t-tests per feature
-results = {}
-p_values = []
-
-for column in df_num.columns:
-    # Welch's t-test is the default (better for unequal variances)
-    stat, p_value = ttest_ind(group1[column], group2[column], nan_policy='omit')
-    
-    results[column] = {
-        't-stat': stat,
-        'p-value': p_value
-    }
-    p_values.append(p_value)
-
-# Multiple testing correction (FDR Benjamini-Hochberg)
-reject, pvals_corrected, _, _ = multipletests(
-    p_values,
-    alpha=0.05,
-    method='fdr_bh'
-)
-
-for col, padj, rej in zip(df_num.columns, pvals_corrected, reject):
-    results[col]['p-adj'] = padj
-    results[col]['reject_null'] = rej
-
-# Convert to DataFrame
-t_test_results = pd.DataFrame(results).T
-
-
-# Identify features significantly different between groups
-significative_features = (
-    t_test_results
-    .query("reject_null == True")
-    .sort_values('p-adj')
-    .index
-)
-
-
-# Violin plot
-sns.set_theme(style="whitegrid")   # global nice theme
-
-for feature in significative_features:
-
-    fig, ax = plt.subplots(figsize=(10, 8))
-    palette = ["#7EC8E3", "#C5C5C5"]  # light blue + soft gray
-
-    sns.violinplot(
-        data=data_long,
-        x="fdr_epistasis",
-        y=feature,
-        hue="Species",
-        palette=palette,
-        linewidth=1,
-        inner="quartile",
-        cut=0,
-        ax=ax
-    )
-
-    ax.set_xlabel("Epistasic variant", fontsize=14, labelpad=10)
-    ax.set_ylabel(feature.replace("_", " "), fontsize=14, labelpad=10)
-    ax.tick_params(axis="both", labelsize=12)
-
-    ax.legend(title="Species", bbox_to_anchor=(1.05, 1), loc="upper left") 
-    ax.grid(axis='y', color="0.9", linestyle="--", linewidth=0.7)
-
-    sns.despine(left=True, bottom=True)
-
-    plt.tight_layout()
-    plt.show()
