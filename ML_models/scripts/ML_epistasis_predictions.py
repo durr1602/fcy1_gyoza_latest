@@ -8,6 +8,7 @@ Created on Tue Jan 27 14:48:25 2026
 
 import os
 import re
+import joblib
 import pandas as pd
 import numpy as np
 import seaborn as sns
@@ -298,16 +299,16 @@ cb_grid_search = RandomizedSearchCV(estimator=pipe_cb,
         cv=cv, n_iter = n_iter, n_jobs=-1)
 
 # Define model search objects and names
-grids = [brf_grid_search]
-grid_dict = {0: 'Random Forest'}
-# grids = [lr_grid_search, dt_grid_search, svm_grid_search,rf_grid_search,brf_grid_search,xgb_grid_search,cb_grid_search]
-# grid_dict = {0: 'Logistic Regression', 
-#                1: 'Decision Tree',
-#                2: 'SVM',
-#                3: 'Random Forest',  
-#                4: 'Balanced Random Forest',
-#                5: 'XGBoost',
-#                6: 'CatBoost'}
+# grids = [brf_grid_search]
+# grid_dict = {0: 'Random Forest'}
+grids = [lr_grid_search, dt_grid_search, svm_grid_search,rf_grid_search,brf_grid_search,xgb_grid_search,cb_grid_search]
+grid_dict = {0: 'Logistic Regression', 
+               1: 'Decision Tree',
+               2: 'SVM',
+               3: 'Random Forest',  
+               4: 'Balanced Random Forest',
+               5: 'XGBoost',
+               6: 'CatBoost'}
 
 # Train all models on CN training data
 for pipe in grids:
@@ -395,11 +396,12 @@ splits[['Fold', 'Metric']] = splits['split_metric'].str.extract(r'split(\d+)_tes
 splits = splits.drop(columns='split_metric')
 
 results_df_long = splits.merge(overall_pivot, on=['Model', 'Metric'], how='left')
-#results_df_long.to_csv('ML_metrics_epistasis_prediction_model.csv')
-best_idx = np.argmax([compute_recall(model, X_test, y_test) for model in grids])
+results_df_long.to_csv('ML_metrics_epistasis_prediction_model.csv')
+#best_idx = np.argmax([compute_recall(model, X_test, y_test) for model in grids])
 #best_idx = np.argmax([compute_mcc(model, X_train, y_train) for model in grids])
 best_model = grids[best_idx].best_estimator_ # already refit on full training set by default
 print(f"Selected best model: {grid_dict[best_idx]}")
+#joblib.dump(best_model, f"best_model_epistasis.joblib")
 
 #%% Plot metrics
 def plot_box_by_metric(df, *, col_wrap=2, height=8, aspect=1.5, savepath=None):
@@ -493,6 +495,7 @@ plot_heatmap_train(results_df_long, savepath='figures/heatmaps_train_metrics_epi
 plot_heatmap_test(results_df_long, savepath='figures/heatmaps_test_metrics_epistasis_prediction.png')
 
 #%% Best model performance analysis
+best_model = joblib.load("epistasis_gridsearch_Balanced_Random_Forest.joblib")
 
 ## Predict phenotype probabilities
 # Training set
@@ -527,7 +530,7 @@ sns.heatmap(cm_train, annot=True, cmap='Blues', fmt='',
 plt.ylabel('True label')
 plt.xlabel('Predicted label')
 plt.title('Phenotype model\nTrain')
-plt.savefig('figures/confusion_matrix_train_epistasis.png', dpi=300, bbox_inches='tight')
+plt.savefig('figures/03_2026_confusion_matrix_train_epistasis.png', dpi=300, bbox_inches='tight')
 
 
 # Compute confusion matrix for the testing set
@@ -542,7 +545,7 @@ sns.heatmap(cm_test, annot=True, cmap='Blues', fmt='',
 plt.ylabel('True label')
 plt.xlabel('Predicted label')
 plt.title('Phenotype model\nTest')
-plt.savefig('figures/confusion_matrix_test_epistasis.png', dpi=300, bbox_inches='tight')
+plt.savefig('figures/03_2026_confusion_matrix_test_epistasis.png', dpi=300, bbox_inches='tight')
 
 
 # Plot precision-recall curve for the testing set
@@ -556,7 +559,7 @@ plt.legend(fontsize=9)
 plt.title("Precision-Recall Curve\nTest", fontsize=12)
 plt.xlabel("Recall", fontsize=10)
 plt.ylabel("Precision", fontsize=10)
-plt.savefig('figures/precision_recall_curve_epistasis_model.png', dpi=300, bbox_inches='tight')
+plt.savefig('figures/03_2026_precision_recall_curve_epistasis_model.png', dpi=300, bbox_inches='tight')
 
 # Compute shap values on the testing set
 shap.initjs()
@@ -568,4 +571,4 @@ explainer = shap.Explainer(best_model.named_steps[list(best_model.named_steps)[-
 shap_values = explainer(X_scaled)
 shap.summary_plot(shap_values.values[...,0], X_scaled,feature_names=X_scaled.columns)
 shap.summary_plot(shap_values.values[...,0], X_scaled, max_display = 10, show=False)
-plt.savefig('figures/shap_values_epistasis_model.png', dpi=300, bbox_inches='tight')
+plt.savefig('figures/03_2026_shap_values_epistasis_model.png', dpi=300, bbox_inches='tight')

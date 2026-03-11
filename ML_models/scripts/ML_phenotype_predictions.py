@@ -10,6 +10,7 @@ Created on Wed Nov 19 13:39:56 2025
 
 import os
 import re
+import joblib
 import pandas as pd
 import numpy as np
 import seaborn as sns
@@ -27,7 +28,7 @@ import shap
 from sklearn.model_selection import train_test_split, RandomizedSearchCV, RepeatedStratifiedKFold
 from sklearn.preprocessing import StandardScaler
 from sklearn.pipeline import Pipeline
-from sklearn.metrics import balanced_accuracy_score, classification_report, recall_score, precision_score, make_scorer, matthews_corrcoef
+from sklearn.metrics import balanced_accuracy_score, accuracy_score, classification_report, recall_score, precision_score, make_scorer, matthews_corrcoef
 from sklearn.metrics import confusion_matrix, PrecisionRecallDisplay, precision_recall_curve
 
 from sklearn.linear_model import LogisticRegression
@@ -41,6 +42,13 @@ from imblearn.ensemble import BalancedRandomForestClassifier
 from imblearn.over_sampling import SMOTE, RandomOverSampler, ADASYN
 from imblearn.under_sampling import RandomUnderSampler
 
+from tqdm.auto import tqdm
+
+
+from matplotlib.colors import LinearSegmentedColormap
+
+
+
 #%% Prep data - Classification model (resistant/sensitive)
 # Define which species is training and which is orthologue
 model_species = 'SC'       # can be 'CN' or 'SC'
@@ -50,8 +58,11 @@ orthologue_species = {'CN': 'SC', 'SC': 'CN'}[model_species.upper()]
 df = pd.read_csv(f"{wkdir}/features/FCY1_features.csv", index_col=0)
 df = df.dropna() # important for most ML models
 
+# Keep mapping index IDs
+id_index = df[['Species', 'pos_alignment','position', 'wt_AA', 'alt_AA', 'mutation', 'phenotype']].copy()  # si 'mutation' 
+
 # Remove columns not intended as model features
-data = df.drop(columns=['position', 'wt_AA', 'alt_AA', 'chain', 'shift_CN', 'phenotype', 'mutation'])
+data = df.drop(columns=['position', 'wt_AA', 'alt_AA', 'chain', 'shift_CN', 'phenotype', 'mutation','ds'])
 data = data.drop(columns=[col for col in data.columns if col.startswith("alt_")])
 data = data.drop(columns=[col for col in data.columns if col.startswith("wt_")])
 
@@ -59,8 +70,8 @@ data = data.drop(columns=[col for col in data.columns if col.startswith("wt_")])
 data['label'] = data['label'].map({'resistant': 1, 'sensitive': 0})
 
 # Train/test split the data for each species
-model_df = data[data['Species'] == model_species].copy().reset_index(drop=True)
-ortho_df = data[data['Species'] == orthologue_species].copy().reset_index(drop=True)
+model_df = data[data['Species'] == model_species].copy()#.reset_index(drop=True)
+ortho_df = data[data['Species'] == orthologue_species].copy()#.reset_index(drop=True)
 SC = data[data['Species'] == 'SC']
 CN = data[data['Species'] == 'CN']
 
@@ -152,100 +163,98 @@ pipe_brf = Pipeline([("transformation", StandardScaler()),
 
 pipe_xgb = Pipeline([("transformation", StandardScaler()),
                      ('resampling', 'passthrough'),
-                     ('XGB', XGBClassifier(random_state=seed, eval_metric='logloss'))])
+                     ('XGB', XGBClassifier(random_state=seed, eval_metric='logloss',verbosity=0))])
 
 pipe_cb = Pipeline([("transformation", StandardScaler()),
                      ('resampling', 'passthrough'),
-                     ('CB', CatBoostClassifier(random_state=seed))])
+                     ('CB', CatBoostClassifier(random_state=seed, verbose=False))])
 
 # Hyperparmeter grids
-lr_param_grid = [{'LR__penalty': ['l1', 'l2'],
-                    'LR__C': param_range,
-                    'LR__solver': ['liblinear'],
-                    'LR__class_weight': ['balanced', None],
-                    "resampling": ['passthrough',
-                                   SMOTE(random_state=seed),
-                                   RandomUnderSampler(random_state=seed),
-                                   RandomOverSampler(random_state=seed),
-                                   ADASYN(random_state=seed)]
-                    }]
+lr_param_grid = [{
+    'LR__penalty': ['l2'],                        # start simple, L2 is robust
+    'LR__C': [0.01, 0.1, 1.0, 3.0],               # smaller C = stronger regularization
+    'LR__solver': ['liblinear'],                  # or 'saga' if you want elasticnet
+    'LR__class_weight': ['balanced', None],
+    'resampling': ['passthrough',
+                   SMOTE(random_state=seed, k_neighbors=3),
+                   RandomUnderSampler(random_state=seed)]
+}]
 
-dt_param_grid = [{'DT__criterion': ['gini', 'entropy'],
-                  'DT__splitter': ['best', 'random'],
-                  'DT__min_samples_split': min_samples_split,
-                  'DT__min_samples_leaf': min_samples_leaf,
-                  'DT__max_depth': max_depth,
-                  'DT__max_features': max_features,
-                  'DT__class_weight': ['balanced', None],
-                  "resampling": ['passthrough',
-                                 SMOTE(random_state=seed),
-                                 RandomUnderSampler(random_state=seed),
-                                 RandomOverSampler(random_state=seed),
-                                 ADASYN(random_state=seed)]
-                  }]
+dt_param_grid = [{
+    'DT__criterion': ['gini', 'entropy'],
+    'DT__splitter': ['best'],                     # 'random' often overfits
+    'DT__max_depth': [3, 5, 7, 9, 12],
+    'DT__min_samples_split': [10, 20, 50],
+    'DT__min_samples_leaf': [5, 10, 20, 50],
+    'DT__max_features': ['sqrt', 'log2'],
+    'DT__class_weight': ['balanced', None],
+    # Add post-pruning:
+    'DT__ccp_alpha': [0.0, 0.001, 0.01, 0.05],
+    'resampling': ['passthrough', RandomUnderSampler(random_state=seed)]
+}]
 
-svm_param_grid = [{'SVM__C': param_range,
-                   'SVM__kernel': ['linear', 'rbf'],
-                   'SVM__gamma': ['scale', 'auto', 0.1, 1],
-                   'SVM__class_weight': ['balanced', None],
-                   "resampling": ['passthrough',
-                                  SMOTE(random_state=seed),
-                                  RandomUnderSampler(random_state=seed),
-                                  RandomOverSampler(random_state=seed),
-                                  ADASYN(random_state=seed)]
-                   }]
+svm_param_grid = [{
+    'SVM__kernel': ['rbf', 'linear'],
+    'SVM__C': [0.01, 0.1, 1, 10],
+    'SVM__gamma': ['scale', 0.01, 0.1],           # avoid very large gamma early on
+    'SVM__class_weight': ['balanced', None],
+    'resampling': ['passthrough',
+                   SMOTE(random_state=seed, k_neighbors=3),
+                   RandomUnderSampler(random_state=seed)]
+}]
 
-rf_param_grid = [{'RF__min_samples_leaf': min_samples_leaf,
-                  'RF__n_estimators': n_estimators,
-                    'RF__max_depth': max_depth,
-                    'RF__min_samples_split': min_samples_split,
-                    'RF__max_features': max_features,
-                    'RF__bootstrap': bootstrap,
-                    'RF__class_weight': ['balanced', None],
-                    "resampling": ['passthrough',
-                                   SMOTE(random_state=seed),
-                                   RandomUnderSampler(random_state=seed),
-                                   RandomOverSampler(random_state=seed),
-                                   ADASYN(random_state=seed)]
-                    }]
+rf_param_grid = [{
+    'RF__n_estimators': [300, 600, 1000],
+    'RF__max_depth': [None, 10, 15],              # None + min leaf regularizes
+    'RF__min_samples_split': [10, 20, 50],
+    'RF__min_samples_leaf': [5, 10, 20],
+    'RF__max_features': ['sqrt', 'log2'],
+    'RF__bootstrap': [True],
+    'RF__class_weight': ['balanced', None],
+    'RF__oob_score': [True],                      # good generalization estimate
+    'resampling': ['passthrough', RandomUnderSampler(random_state=seed)]
+}]
 
-brf_param_grid = [{'BRF__min_samples_leaf': min_samples_leaf,
-                    'BRF__n_estimators': n_estimators,
-                   'BRF__max_depth': max_depth,
-                   'BRF__min_samples_split': min_samples_split,
-                   'BRF__max_features': max_features,
-                   "resampling": ['passthrough',
-                                  SMOTE(random_state=seed),
-                                  RandomUnderSampler(random_state=seed),
-                                  RandomOverSampler(random_state=seed),
-                                  ADASYN(random_state=seed)]
-                   }]
+brf_param_grid = [{
+    'BRF__n_estimators': [300, 600, 1000],
+    'BRF__max_depth': [None, 10, 15],
+    'BRF__min_samples_split': [10, 20, 50],
+    'BRF__min_samples_leaf': [5, 10, 20],
+    'BRF__max_features': ['sqrt', 'log2'],
+    'resampling': ['passthrough', RandomUnderSampler(random_state=seed)]
+}]
 
-xgb_param_grid = [{'XGB__n_estimators': n_estimators,
-                   'XGB__max_depth': max_depth,
-                   'XGB__learning_rate': [0.01, 0.1, 0.2],
-                   'XGB__subsample': [0.4, 0.6, 0.8, 1.0],
-                   'XGB__colsample_bytree': [0.4, 0.6, 0.8, 1.0],
-                   "resampling": ['passthrough',
-                                  SMOTE(random_state=seed),
-                                  RandomUnderSampler(random_state=seed),
-                                  RandomOverSampler(random_state=seed),
-                                  ADASYN(random_state=seed)]
-                   }]
 
-cb_param_grid = [{'CB__depth': randint(4, 10),
-                  'CB__learning_rate': uniform(0.01, 0.3),
-                  'CB__iterations': randint(10, 1000),
-                  'CB__l2_leaf_reg': randint(1, 10),
-                  'CB__border_count': randint(1, 255),
-                  'CB__bagging_temperature': uniform(0.0, 1.0),
-                  'CB__random_strength': uniform(0.0, 1.0),
-                  "resampling": ['passthrough',
-                                 SMOTE(random_state=seed),
-                                 RandomUnderSampler(random_state=seed),
-                                 RandomOverSampler(random_state=seed),
-                                 ADASYN(random_state=seed)]
-                  }]
+
+xgb_param_grid = [{
+    'XGB__n_estimators': [200, 500, 1000],
+    'XGB__learning_rate': [0.02, 0.05, 0.1],
+    'XGB__max_depth': [3, 4, 5, 6],
+    'XGB__min_child_weight': [1, 3, 5, 10],
+    'XGB__gamma': [0, 0.5, 1.0, 2.0],
+    'XGB__subsample': [0.6, 0.8, 1.0],
+    'XGB__colsample_bytree': [0.6, 0.8, 1.0],
+    'XGB__reg_alpha': [0, 0.1, 1.0],
+    'XGB__reg_lambda': [1.0, 5.0, 10.0],
+    # Use built-in imbalance handling (preferred over SMOTE for boosting):
+    # set XGB__scale_pos_weight ≈ (n_negative / n_positive)
+    # If you don't know it ahead of time, try a small grid over plausible ratios:
+    # 'XGB__scale_pos_weight': [1.0, 2.0, 5.0, 10.0],
+    'resampling': ['passthrough']
+}]
+
+cb_param_grid = [{
+    'CB__depth': [4, 5, 6, 8],
+    'CB__learning_rate': [0.02, 0.05, 0.1, 0.2],
+    'CB__iterations': [300, 600, 1000],
+    'CB__l2_leaf_reg': [3, 5, 10, 20],
+    'CB__bagging_temperature': [0.0, 0.3, 0.7, 1.0],
+    'CB__random_strength': [1e-9, 0.01, 0.1, 0.5],
+    # Prefer built-in class weights over external oversampling for boosting:
+    # 'CB__class_weights': [{0:1, 1:w_pos}]  # if you know the ratio
+    'resampling': ['passthrough']
+}]
+
 
 # Randomized search parameters
 scoring = make_scorer(matthews_corrcoef)
@@ -291,19 +300,22 @@ cb_grid_search = RandomizedSearchCV(estimator=pipe_cb,
         cv=cv, n_iter = n_iter, n_jobs=-1)
 
 # Define model search objects and names
-grids = [lr_grid_search, dt_grid_search, svm_grid_search,rf_grid_search,brf_grid_search,xgb_grid_search,cb_grid_search]
+# grids = [brf_grid_search]
+# grid_dict = {0: 'Random Forest'}
+grids = [lr_grid_search, dt_grid_search, svm_grid_search,rf_grid_search,brf_grid_search,xgb_grid_search]#,cb_grid_search]
 grid_dict = {0: 'Logistic Regression', 
                1: 'Decision Tree',
                2: 'SVM',
                3: 'Random Forest',  
                4: 'Balanced Random Forest',
                5: 'XGBoost',
-               6: 'CatBoost'}
+               #6: 'CatBoost'
+               }
 
-# Train all models on CN training data
-for pipe in grids:
+# Train all models
+for pipe in tqdm(grids, desc="Modèles (grid searches)"):
     pipe.fit(X_model_train, y_model_train)
-
+    
 # Evaluate models
 # Training set → to check for overfitting
 # Test set → held-out validation to estimate generalization
@@ -391,9 +403,10 @@ splits = splits.drop(columns='split_metric')
 
 results_df_long = splits.merge(overall_pivot, on=['Model', 'Metric'], how='left')
 results_df_long.to_csv(f'ML_metrics_phenotype_prediction_{model_species}_model.csv')
-best_idx = np.argmax([compute_mcc(model, X_ortho, y_ortho) for model in grids])
+best_idx = np.argmax([compute_recall(model, X_ortho, y_ortho) for model in grids])
 best_model = grids[best_idx].best_estimator_ # already refit on full training set by default
 print(f"Selected best model: {grid_dict[best_idx]}")
+joblib.dump(best_model, f"best_model_{model_species}.joblib")
 
 #%% Plot metrics
 def plot_box_by_metric(df, *, col_wrap=2, height=8, aspect=1.5, savepath=None):
@@ -425,7 +438,7 @@ def plot_box_by_metric(df, *, col_wrap=2, height=8, aspect=1.5, savepath=None):
     if savepath:
         plt.savefig(savepath, dpi=300, bbox_inches='tight')
 
-def plot_heatmap_means(df, *, fmt='.3f', cmap='viridis', annot=True, savepath=None):
+def plot_heatmap(df, dataset='Fold Score', savepath=None):
     """
     Heatmap of mean CV fold score per (Metric × Model).
 
@@ -436,38 +449,12 @@ def plot_heatmap_means(df, *, fmt='.3f', cmap='viridis', annot=True, savepath=No
         raise ValueError(f"df must contain columns: {required}")
 
     pivot = (df
-             .groupby(['Metric', 'Model'], as_index=False)['Fold Score']
+             .groupby(['Metric', 'Model'], as_index=False)[dataset]
              .mean())
-    table = pivot.pivot(index='Metric', columns='Model', values='Fold Score')
+    table = pivot.pivot(index='Metric', columns='Model', values=dataset)
 
     plt.figure(figsize=(max(16, 1.2*table.shape[1]), max(12, 0.8*table.shape[0])))
-    ax = sns.heatmap(table, cmap=cmap, annot=annot, fmt=fmt, vmax=1, vmin=0)
-    ax.set_xlabel("Model")
-    ax.set_ylabel("Score")
-    plt.tight_layout()
-    if savepath:
-        plt.savefig(savepath, dpi=300, bbox_inches='tight')
-   
-def plot_heatmap_train(df, *, fmt='.3f', cmap='viridis', annot=True, savepath=None):
-    pivot = (df
-             .groupby(['Metric', 'Model'], as_index=False)['Train'].first())
-    table = pivot.pivot(index='Metric', columns='Model', values='Train')
-
-    plt.figure(figsize=(max(16, 1.2*table.shape[1]), max(12, 0.8*table.shape[0])))
-    ax = sns.heatmap(table, cmap=cmap, annot=annot, fmt=fmt, vmax=1, vmin=0)
-    ax.set_xlabel("Model")
-    ax.set_ylabel("Score")
-    plt.tight_layout()
-    if savepath:
-        plt.savefig(savepath, dpi=300, bbox_inches='tight')
-
-def plot_heatmap_test(df, *, fmt='.3f', cmap='viridis', annot=True, savepath=None):
-    pivot = (df
-             .groupby(['Metric', 'Model'], as_index=False)['Test'].first())
-    table = pivot.pivot(index='Metric', columns='Model', values='Test')
-
-    plt.figure(figsize=(max(16, 1.2*table.shape[1]), max(12, 0.8*table.shape[0])))
-    ax = sns.heatmap(table, cmap=cmap, annot=annot, fmt=fmt, vmax=1, vmin=0)
+    ax = sns.heatmap(table, cmap='viridis', annot=True, fmt='.3f', vmax=1, vmin=0)
     ax.set_xlabel("Model")
     ax.set_ylabel("Score")
     plt.tight_layout()
@@ -478,15 +465,26 @@ def plot_heatmap_test(df, *, fmt='.3f', cmap='viridis', annot=True, savepath=Non
 plot_box_by_metric(results_df_long, savepath=f'figures/boxplots_metrics_phenotype_prediction_{model_species}.png')
 
 # Heatmap of mean fold scores
-plot_heatmap_means(results_df_long, savepath=f'figures/heatmaps_means_metrics_phenotype_prediction_{model_species}.png')
+plot_heatmap(results_df_long, savepath=f'figures/heatmaps_means_metrics_phenotype_prediction_{model_species}.png')
 
-# Heatmap of train scores
-plot_heatmap_train(results_df_long, savepath='figures/heatmaps_train_metrics_epistasis_prediction.png')
+# Heatmap train, test, orthologue
+plot_heatmap(results_df_long, dataset='Train', savepath=f'figures/heatmaps_train_metrics_epistasis_prediction_{model_species}.png')
+plot_heatmap(results_df_long, dataset='Test', savepath=f'figures/heatmaps_test_metrics_epistasis_prediction_{model_species}.png')
+plot_heatmap(results_df_long, dataset='Orthologue', savepath=f'figures/heatmaps_ortho_metrics_epistasis_prediction_{model_species}.png')
 
-# Heatmap of test scores
-plot_heatmap_test(results_df_long, savepath='figures/heatmaps_train_metrics_epistasis_prediction.png')
 
 #%% Best model performance analysis
+best_model = joblib.load(f"best_model_{model_species}.joblib")
+
+custom_green = LinearSegmentedColormap.from_list("custom_green", ["#F7F7F7", "#1B7837"])
+custom_purple = LinearSegmentedColormap.from_list("custom_green", ["#F7F7F7", "#762A83"])
+
+if model_species == 'SC' :
+    model_species_color = custom_green
+    orthologue_species_color = custom_purple
+elif model_species == 'CN' :
+    model_species_color = custom_purple
+    orthologue_species_color = custom_green
 
 ## Predict phenotype probabilities
 # Training set
@@ -500,6 +498,10 @@ proba_test = best_model.predict_proba(X_model_test)
 # Orthologue set
 pred_ortho = best_model.predict(X_ortho)
 proba_ortho = best_model.predict_proba(X_ortho)
+
+print("Accuracy on train set: %0.2f %%" % (100 * accuracy_score(y_model_train, pred_train)))
+print("Accuracy on test set: %0.2f %%" % (100 * accuracy_score(y_model_test, pred_test)))
+print("Accuracy on orthologue set: %0.2f %%" % (100 * accuracy_score(y_ortho, pred_ortho)))
 
 print("Balanced accuracy on train set: %0.2f %%" % (100 * balanced_accuracy_score(y_model_train, pred_train)))
 print("Balanced accuracy on test set: %0.2f %%" % (100 * balanced_accuracy_score(y_model_test, pred_test)))
@@ -523,7 +525,7 @@ cm_train = confusion_matrix(y_model_train, pred_train)
 categories = ['Sensitive','Resistant']
 fig, ax = plt.subplots(figsize=(6,6))
 sns.set(font_scale=2)
-sns.heatmap(cm_train, annot=True, cmap='Blues', fmt='', 
+sns.heatmap(cm_train, annot=True, cmap=model_species_color, fmt='', 
             xticklabels=categories,yticklabels=categories, 
             cbar=False)
 plt.ylabel('True label')
@@ -538,7 +540,7 @@ cm_test = confusion_matrix(y_model_test, pred_test)
 categories = ['Sensitive','Resistant']
 fig, ax = plt.subplots(figsize=(6,6))
 sns.set(font_scale=2)
-sns.heatmap(cm_test, annot=True, cmap='Blues', fmt='', 
+sns.heatmap(cm_test, annot=True, cmap=model_species_color, fmt='', 
             xticklabels=categories,yticklabels=categories, 
             cbar=False)
 plt.ylabel('True label')
@@ -553,7 +555,7 @@ cm_ortho = confusion_matrix(y_ortho, pred_ortho)
 categories = ['Sensitive','Resistant']
 fig, ax = plt.subplots(figsize=(6,6))
 sns.set(font_scale=2)
-sns.heatmap(cm_ortho, annot=True, cmap='Blues', fmt='', 
+sns.heatmap(cm_ortho, annot=True, cmap=orthologue_species_color, fmt='', 
             xticklabels=categories,yticklabels=categories, 
             cbar=False)
 plt.ylabel('True label')
@@ -573,23 +575,46 @@ plt.title("Precision-Recall Curve\nTest", fontsize=12)
 plt.xlabel("Recall", fontsize=10)
 plt.ylabel("Precision", fontsize=10)
 plt.savefig(f'figures/precision_recall_curve_{model_species}_model.png', dpi=300, bbox_inches='tight')
+plt.show()
 
 # Compute shap values on the testing set
 shap.initjs()
 X_scaled = pd.DataFrame(
     best_model.named_steps['transformation'].transform(X_model_test),
-    columns=X_model_test.columns
+    columns=X_model_test.columns, index=X_model_test.index
 )
 explainer = shap.Explainer(best_model.named_steps[list(best_model.named_steps)[-1]])
 shap_values = explainer(X_scaled)
-shap.summary_plot(shap_values.values[...,0], X_scaled,feature_names=X_scaled.columns)
-shap.summary_plot(shap_values.values[...,0], X_scaled, max_display = 5, show=False)
+shap.summary_plot(shap_values.values[...,1], X_scaled,feature_names=X_scaled.columns)
+shap.summary_plot(shap_values.values[...,1], X_scaled, max_display = 5)
 plt.savefig(f'figures/shap_values_{model_species}_model.png', dpi=300, bbox_inches='tight')
+shap.dependence_plot('gemme', shap_values.values[...,1], X_scaled)
+shap.dependence_plot('ddG_stability_HM', shap_values.values[...,1], X_scaled)
+shap.dependence_plot('esm_score', shap_values.values[...,1], X_scaled)
+shap.dependence_plot('RSA', shap_values.values[...,1], X_scaled)
+
+# Compute shap values on the orthologue set 
+shap.initjs()
+X_ortho_scaled = pd.DataFrame(
+    best_model.named_steps['transformation'].transform(X_ortho),
+    columns=X_ortho.columns, index=X_ortho.index
+)
+explainer = shap.Explainer(best_model.named_steps[list(best_model.named_steps)[-1]])
+shap_values_ortho = explainer(X_ortho_scaled)
+shap.summary_plot(shap_values_ortho.values[...,1], X_ortho_scaled, max_display = 10)
+shap.dependence_plot('ddG_stability_HM', shap_values_ortho.values[...,1], X_ortho_scaled)
+shap.dependence_plot('esm_score', shap_values_ortho.values[...,1], X_ortho_scaled)
+shap.dependence_plot('RSA', shap_values_ortho.values[...,1], X_ortho_scaled)
+
 
 
 #%% Add model results (predictions, probabilities, and confusion flags) to features dataframe 
+best_model = joblib.load(f"best_model_{model_species}.joblib")
+
 ## Model species dataset
-model_df = model_df.copy().reset_index(drop=True)
+model_df = model_df.copy()
+model_df["dataset"] = "train"
+model_df.loc[X_model_test.index, "dataset"] = "test"
 pred = best_model.predict(X_model)
 proba = best_model.predict_proba(X_model)
 
@@ -600,7 +625,8 @@ model_df['label'] = model_df['label'].map({1: 'resistant', 0: 'sensitive'})
 
 # Add a column to flag missclassified samples
 model_df[f'prediction_{model_species}_model'] = 'classified'
-missclassified_index = np.where(pred != y_model.values.ravel())[0]
+missclassified_pos = np.where(pred != y_model.to_numpy().ravel())[0]
+missclassified_index = model_df.index[missclassified_pos]   
 model_df.loc[missclassified_index, f'prediction_{model_species}_model'] = 'missclassified'
 
 # Add predicted probabilities per class
@@ -618,8 +644,95 @@ labels = ['TR', 'TS', 'FS', 'FR']
 model_df[f'confusion_matrix_{model_species}_model'] = np.select(conditions, labels, default='unknown')
 
 
+
+# Shap plot for correctly classify epistaic mutant
+model_df_test = model_df.loc[X_model_test.index].copy()
+mask = (
+    (model_df_test[f'prediction_{model_species}_model'] == 'classified') &
+    (model_df_test[f'predicted_label_{model_species}_model'] == 'resistant') &
+    (model_df_test['fdr_epistasis'] == 'yes') &
+    (model_df_test['dataset'] == 'test') 
+)
+mask_np = mask.to_numpy()
+
+exp_subset = shap_values[mask_np]
+X_subset = X_scaled.loc[mask_np]
+title_parts = []
+
+if (model_df_test.loc[mask_np][f'prediction_{model_species}_model'] == 'classified').any():
+    title_parts.append("correctly classified")
+else:
+    title_parts.append("missclassified")
+
+if (model_df_test.loc[mask_np][f'predicted_label_{model_species}_model'] == 'resistant').any():
+    title_parts.append("resistant")
+else:
+    title_parts.append("sensitive")
+
+if (model_df_test.loc[mask_np]['fdr_epistasis'] == 'yes').any():
+    title_parts.append("epistatic mutants")
+
+if (model_df_test.loc[mask_np]['dataset'] == 'test').any():
+    title_parts.append("(test set)")
+
+plot_title = "SHAP values for " + " ".join(title_parts)
+shap.summary_plot(exp_subset.values[...,1], X_subset, max_display=10,feature_names=X_subset.columns, show=False)
+plt.title(plot_title, fontsize=14)
+plt.show()
+
+# SHAP plot selected mutant
+selected_mutant = {
+    'pos_alignment': [43, 99, 103, 121, 135, 150, 152],
+    'alt_AA': ['D', 'S', 'T', 'E', 'K', 'Y', 'G'],
+}
+selected_mutant = pd.DataFrame(selected_mutant)
+selected_mutant['Species'] = model_species
+
+selected_mutant_index = (
+    id_index
+    .reset_index()  # met l'index courant dans une colonne "index"
+    .merge(selected_mutant, on=['pos_alignment', 'alt_AA','Species'], how='inner')
+    ['index']
+    .tolist()
+)
+
+X_scaled = pd.DataFrame(
+    best_model.named_steps['transformation'].transform(X_model),
+    columns=X_model.columns, index=X_model.index
+)
+explainer = shap.Explainer(best_model.named_steps[list(best_model.named_steps)[-1]])
+shap_values_all = explainer(X_scaled)
+
+for idx in selected_mutant_index:
+    # Retrieve mutation details
+    wt_AA = id_index.loc[idx, 'wt_AA']
+    position = id_index.loc[idx, 'position']
+    alt_AA = id_index.loc[idx, 'alt_AA']
+    label = model_df.loc[idx, 'label']
+    prediction = model_df.loc[idx, f'prediction_{model_species}_model']
+
+    # Create the title
+    mutation_title = f"Mutation: {wt_AA}{position}{alt_AA} | {prediction}\nTrue label : {label}"
+    print(mutation_title)
+    
+    # Generate SHAP waterfall plot
+    print(idx)
+    plt.title(mutation_title)
+    row_pos = X_scaled.index.get_loc(idx)
+    
+    shap.waterfall_plot(
+        shap.Explanation(
+            values=shap_values_all.values[row_pos, :, 1], 
+            base_values=explainer.expected_value[1], 
+            data=X_model.iloc[row_pos, :],
+            feature_names=X_scaled.columns
+        )
+    )
+
+    plt.show()
+
 ## Orthologue dataset
-ortho_df = ortho_df.copy().reset_index(drop=True)
+ortho_df = ortho_df.copy()#.reset_index(drop=True)
 
 # Add predicted labels and probabilities
 ortho_df[f'predicted_label_{model_species}_model'] = pred_ortho
@@ -628,7 +741,8 @@ ortho_df['label'] = ortho_df['label'].map({1: 'resistant', 0: 'sensitive'})
 
 # Add a column to flag missclassified samples
 ortho_df[f'prediction_{model_species}_model'] = 'classified'
-missclassified_index = np.where(pred_ortho != y_ortho.values.ravel())[0]
+missclassified_pos = np.where(pred_ortho != y_ortho.to_numpy().ravel())[0]
+missclassified_index = ortho_df.index[missclassified_pos]   
 ortho_df.loc[missclassified_index, f'prediction_{model_species}_model'] = 'missclassified'
 
 # Add predicted probabilities per class
@@ -644,6 +758,332 @@ conditions = [
 ]
 ortho_df[f'confusion_matrix_{model_species}_model'] = np.select(conditions, labels, default='unknown')
 
+# Shap plot for correctly classify epistaic mutant
+ortho_df_shap = ortho_df.loc[X_ortho.index].copy()
+mask = (
+    (ortho_df_shap[f'prediction_{model_species}_model'] == 'classified') &
+    (ortho_df_shap[f'predicted_label_{model_species}_model'] == 'resistant') &
+    (ortho_df_shap['fdr_epistasis'] == 'yes')
+)
+mask_np = mask.to_numpy()
+
+exp_ortho_subset = shap_values_ortho[mask_np]
+X_ortho_subset = X_ortho_scaled.loc[mask_np]
+title_parts = []
+
+if (ortho_df_shap.loc[mask_np][f'prediction_{model_species}_model'] == 'classified').any():
+    title_parts.append("correctly classified")
+else:
+    title_parts.append("missclassified")
+
+if (ortho_df_shap.loc[mask_np][f'predicted_label_{model_species}_model'] == 'resistant').any():
+    title_parts.append("resistant")
+else:
+    title_parts.append("sensitive")
+
+if (ortho_df_shap.loc[mask_np]['fdr_epistasis'] == 'yes').any():
+    title_parts.append("epistatic mutants")
+
+plot_title = "SHAP values for " + " ".join(title_parts) + " (ortho set)"
+shap.summary_plot(exp_ortho_subset.values[...,0], X_ortho_subset, max_display=10,feature_names=X_ortho_subset.columns,show=False)
+plt.title(plot_title, fontsize=14)
+plt.show()
+
+# SHAP plot selected mutant
+selected_mutant = {
+    'pos_alignment': [43, 99, 103, 121, 135, 150, 152],
+    'alt_AA': ['D', 'S', 'T', 'E', 'K', 'Y', 'G'],
+}
+selected_mutant = pd.DataFrame(selected_mutant)
+selected_mutant['Species'] = orthologue_species
+
+selected_mutant_index = (
+    id_index
+    .reset_index()  # met l'index courant dans une colonne "index"
+    .merge(selected_mutant, on=['pos_alignment', 'alt_AA','Species'], how='inner')
+    ['index']
+    .tolist()
+)
+
+for idx in selected_mutant_index:
+    # Retrieve mutation details
+    wt_AA = id_index.loc[idx, 'wt_AA']
+    position = id_index.loc[idx, 'position']
+    alt_AA = id_index.loc[idx, 'alt_AA']
+    label = ortho_df.loc[idx, 'label']
+    prediction = ortho_df.loc[idx, f'prediction_{model_species}_model']
+
+    # Create the title
+    mutation_title = f"Mutation: {wt_AA}{position}{alt_AA} | {prediction}\nTrue label : {label}"
+    print(mutation_title)
+    
+    # Generate SHAP waterfall plot
+    print(idx)
+    plt.title(mutation_title)
+    row_pos = X_ortho_scaled.index.get_loc(idx)
+    
+    shap.waterfall_plot(
+        shap.Explanation(
+            values=shap_values_ortho.values[row_pos, :, 1], 
+            base_values=explainer.expected_value[1], 
+            data=X_ortho.iloc[row_pos, :],
+            feature_names=X_ortho_scaled.columns
+        )
+    )
+
+    plt.show()
+
 ## Merge model and ortho back into a single DataFrame
 data = pd.concat([model_df, ortho_df], axis=0).reset_index(drop=True)
 data.to_csv(f"{wkdir}/FCY1_{model_species}_model_results.csv")
+
+#%% Analyse model result
+
+data = pd.read_csv(f"{wkdir}/FCY1_{model_species}_model_results.csv")
+data = data[(data['Species']==f'{model_species}') & (data['dataset'] == 'test')]#& (data['label'] == 'resistant')]
+
+contingency_table = pd.crosstab(data['fdr_epistasis'], data[f'prediction_{model_species}_model'])
+print(contingency_table)
+
+# Perform chi-square test
+from scipy.stats import chi2_contingency
+chi2, p, dof, expected = chi2_contingency(contingency_table)
+print(f"Chi-square statistic: {chi2}")
+print(f"P-value: {p}")
+
+contingency_table.plot(kind='bar', stacked=True, figsize=(6, 6), color=['skyblue', 'salmon'])
+#plt.title('Prediction Outcomes by Epistasis')
+plt.ylabel('Count')
+plt.xlabel('Epistasis')
+plt.legend(title='Prediction', loc='upper right')
+plt.tight_layout()
+plt.show()
+
+# Normalize the contingency table by rows to get proportions
+proportion_table = contingency_table.div(contingency_table.sum(axis=1), axis=0)
+
+proportion_table.plot(kind='bar', stacked=True, figsize=(6, 6), color=['skyblue', 'salmon'])
+#plt.title('Proportion of Prediction Outcomes by Epistasis')
+plt.ylabel('Proportion')
+plt.xlabel('Epistasis')
+plt.legend(title='Prediction', bbox_to_anchor=(1, 0.5))
+plt.ylim(0, 1)  # Ensure the y-axis is proportion-based
+plt.tight_layout()
+plt.show()
+
+## Features
+features = ["ddG_stability_HM", 'gemme','esm_score', 'RSA', f'prob_class_0_{model_species}_model']
+for feature in features:
+    fig, ax = plt.subplots(figsize=(10, 5))
+    
+    # Violin plot with transparency
+    sns.violinplot(
+        data=data, x=f"confusion_matrix_{model_species}_model", y=feature, hue="fdr_epistasis",
+        palette=['darkgray','red'], dodge=True, alpha=0.5, ax=ax
+    )
+    
+    # Strip plot with transparency overlaid
+    sns.stripplot(
+        data=data, x=f"confusion_matrix_{model_species}_model", y=feature, hue="fdr_epistasis",
+        palette=['darkgray','red'], dodge=True, alpha=0.7, ax=ax,
+        edgecolor='gray', linewidth=0.5
+    )
+    
+    # Remove double legends
+    handles, labels = ax.get_legend_handles_labels()
+    unique_labels = list(dict(zip(labels, handles)).values())
+    ax.legend(unique_labels, labels[:len(unique_labels)])
+    
+    # Rotate x-ticks for readability
+    plt.xticks(rotation=45, ha='right', rotation_mode='anchor')
+    sns.set(font_scale=1)
+    plt.show()
+
+
+#############
+test = pd.merge(data, df)
+
+fig, ax = plt.subplots(figsize=(6, 5))
+    
+# Violin plot with transparency
+sns.violinplot(
+    data=test, x=f"confusion_matrix_{model_species}_model", y='phenotype', 
+    palette=['darkgray','red'], alpha=0.5, ax=ax,
+    order=["TS", "FR", "TR", "FS"]
+)
+    
+# Strip plot with transparency overlaid
+sns.stripplot(
+    data=test, x=f"confusion_matrix_{model_species}_model", y='phenotype', 
+    palette=['darkgray','red'], alpha=0.7, ax=ax,
+    edgecolor='gray', linewidth=0.5,
+    order=["TS", "FR", "TR", "FS"]
+)
+
+ax.set_xticklabels(["True Sensitive", "False Resistant", "True Resistant", "False Sensitive"])
+    
+# Rotate x-ticks for readability
+plt.xticks(rotation=45, ha='right', rotation_mode='anchor')
+plt.xlabel("Prediction outcome")
+plt.ylabel("Selection coefficient")
+sns.set(font_scale=1)
+plt.show()
+
+# Plot selection coef vs model probability (confidence)
+
+sns.scatterplot(data=test, 
+                x=f'prob_class_1_{model_species}_model', 
+                y='phenotype', hue = 'fdr_epistasis')
+plt.show()
+
+#############
+test = pd.merge(data, df)
+
+fig, ax = plt.subplots(figsize=(6, 5))
+    
+# Violin plot with transparency
+sns.violinplot(
+    data=test, x=f"confusion_matrix_{model_species}_model", y='phenotype', 
+    palette=['darkgray','red'], alpha=0.5, ax=ax,
+    order=["TS", "FR", "TR", "FS"]
+)
+    
+# Strip plot with transparency overlaid
+sns.stripplot(
+    data=test, x=f"confusion_matrix_{model_species}_model", y='phenotype', 
+    palette=['darkgray','red'], alpha=0.7, ax=ax,
+    edgecolor='gray', linewidth=0.5,
+    order=["TS", "FR", "TR", "FS"]
+)
+
+ax.set_xticklabels(["True Sensitive", "False Resistant", "True Resistant", "False Sensitive"])
+    
+# Rotate x-ticks for readability
+plt.xticks(rotation=45, ha='right', rotation_mode='anchor')
+plt.xlabel("Prediction outcome")
+plt.ylabel("Selection coefficient")
+sns.set(font_scale=1)
+plt.show()
+
+#############
+test = pd.merge(data, df)
+
+fig, ax = plt.subplots(figsize=(6, 5))
+    
+# Violin plot with transparency
+sns.violinplot(
+    data=test, x=f"confusion_matrix_{model_species}_model", y='shift_CN', hue = 'label', 
+    alpha=0.5, ax=ax,
+    order=["TS", "FR", "TR", "FS"]
+)
+    
+# Strip plot with transparency overlaid
+sns.stripplot(
+    data=test, x=f"confusion_matrix_{model_species}_model", y='shift_CN', hue = 'label', 
+    alpha=0.7, ax=ax,
+    edgecolor='gray', linewidth=0.5,
+    order=["TS", "FR", "TR", "FS"]
+)
+
+ax.set_xticklabels(["True Sensitive", "False Resistant", "True Resistant", "False Sensitive"])
+    
+# Rotate x-ticks for readability
+plt.xticks(rotation=45, ha='right', rotation_mode='anchor')
+plt.xlabel("Prediction outcome")
+plt.ylabel("delta Selection coefficient")
+sns.set(font_scale=1)
+plt.show()
+
+# Plot selection coef vs model probability (confidence)
+
+sns.scatterplot(data=test, 
+                x=f'prob_class_1_{model_species}_model', 
+                y='phenotype', hue = 'fdr_epistasis')
+plt.show()
+
+
+# Plot selection coef vs esm score
+sns.scatterplot(data=test, 
+                x='esm_score', 
+                y='phenotype', hue = f'prob_class_1_{model_species}_model')
+plt.show()
+import numpy as np
+import pandas as pd
+from scipy.stats import mannwhitneyu, brunnermunzel
+
+# --- 1) Extract groups ---
+TS = test.loc[test[f"confusion_matrix_{model_species}_model"]=="TS", "phenotype"].dropna().to_numpy()
+TR = test.loc[test[f"confusion_matrix_{model_species}_model"]=="TR", "phenotype"].dropna().to_numpy()
+FR = test.loc[test[f"confusion_matrix_{model_species}_model"]=="FR", "phenotype"].dropna().to_numpy()
+FS = test.loc[test[f"confusion_matrix_{model_species}_model"]=="FS", "phenotype"].dropna().to_numpy()
+
+# --- 2) Directional MannWhitney U tests ---
+# Hypotheses (edit if your phenotype direction is opposite):
+# H1a: FR > TS  → put smaller/expected-lower first and use alternative='less'
+mw_TS_FR = mannwhitneyu(TS, FR, alternative='less')
+
+# H1b: FS < TR  → put smaller/expected-lower first and use alternative='less'
+mw_FS_TR = mannwhitneyu(FS, TR, alternative='less')
+
+print("MannWhitney U (TS vs FR, H1: TS < FR):", mw_TS_FR)
+print("MannWhitney U (FS vs TR, H1: FS < TR):", mw_FS_TR)
+
+# --- 3) Optional: BrunnerMunzel (robust to unequal variances) ---
+bm_TS_FR = brunnermunzel(TS, FR, alternative='less')
+bm_FS_TR = brunnermunzel(FS, TR, alternative='less')
+
+print("BrunnerMunzel (TS vs FR, H1: TS < FR):", bm_TS_FR)
+print("BrunnerMunzel (FS vs TR, H1: FS < TR):", bm_FS_TR)
+
+# --- 4) Effect size: Cliff's delta (non-parametric) ---
+def cliffs_delta(x, y):
+    x = np.asarray(x); y = np.asarray(y)
+    diffs = x[:, None] - y[None, :]
+    n = x.size * y.size
+    delta = (np.sum(diffs > 0) - np.sum(diffs < 0)) / n
+    return delta  # in [-1, 1]; sign>0 means x>y, <0 means x<y
+
+cd_TS_FR = cliffs_delta(TS, FR)  # expect negative if TS < FR
+cd_FS_TR = cliffs_delta(FS, TR)  # expect negative if FS < TR
+
+print(f"Cliff's δ (TS vs FR): {cd_TS_FR:.3f}")
+print(f"Cliff's δ (FS vs TR): {cd_FS_TR:.3f}")
+
+# Rule of thumb for |δ|: 0.147 small, 0.33 medium, 0.474 large
+# (useful to report alongside p-values)
+
+# --- 5) Multiple-testing correction (BenjaminiHochberg FDR) ---
+def fdr_bh(pvals):
+    p = np.asarray(pvals, dtype=float)
+    m = p.size
+    order = np.argsort(p)
+    ranked = p[order]
+    adj_ranked = np.minimum.accumulate((m / np.arange(m, 0, -1)) * ranked[::-1])[::-1]
+    adj = np.empty_like(adj_ranked)
+    adj[order] = np.clip(adj_ranked, 0, 1)
+    return adj
+
+raw_p = [mw_TS_FR.pvalue, mw_FS_TR.pvalue]
+adj_p = fdr_bh(raw_p)
+print(f"Raw p-values: {raw_p}")
+print(f"FDR-adjusted p-values (BH): {adj_p.tolist()}")
+
+## Check if misclassified are at specific position
+data = pd.read_csv(f"{wkdir}/FCY1_{model_species}_model_results.csv")
+data = data[(data['Species']==f'{orthologue_species}')]
+
+out = (
+    data
+    .assign(is_miss=lambda d: d[f'prediction_{model_species}_model'].eq('missclassified').astype(int),
+            is_epi=lambda d: d['fdr_epistasis'].eq('yes').astype(int))
+    .groupby('pos_alignment', dropna=False)
+    .agg(
+        n=('pos_alignment', 'size'),
+        pct_miss=('is_miss', lambda s: s.mean() * 100),
+        pct_epi=('is_epi', lambda s: s.mean() * 100)
+    )
+    .reset_index()
+)
+
+
+

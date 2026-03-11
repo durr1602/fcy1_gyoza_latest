@@ -44,7 +44,7 @@ def mutatex_format(file,var):
     df = df.astype({'position': 'int32'})
     return df
 
-def parse_freesasa_rsa(rsa_file: str, chain: str = "A", scale01: bool = True) -> pd.DataFrame:
+def parse_freesasa_rsa(rsa_file: str, chain: str = "A", scale01: bool = False) -> pd.DataFrame:
     """
     Parse FreeSASA .rsa file and return a simplified DataFrame.
 
@@ -133,13 +133,13 @@ def parse_buriedness_csv(csv_file: str, chain: str = "A") -> pd.DataFrame:
 #%% DMS data
 label = pd.read_csv(f'{wkdir}/../non-gyoza_results/df/resistance_labels.csv')
 label = label[['pos_alignment', 'CN__pos', 'SC__pos', 'CN__wtaa', 'SC__wtaa',
-       'conservation', 'alt_aa','CN__label', 'SC__label']]
-fcy1_dms = pd.read_csv(f'{wkdir}/epistasis_classification_6e-6.csv') # new classification computed by Soham with an epistatic model
+       'conservation', 'alt_aa','CN__label', 'SC__label', 'CN__s', 'SC__s','ds']]
+fcy1_dms = pd.read_csv(f'{wkdir}/../non-gyoza_results/df/epistasis_labels.csv') # new classification computed by Soham with an epistatic model
 fcy1_dms = pd.merge(label,fcy1_dms)
 fcy1_dms.rename(columns = {'position_aln':'pos_alignment','alt_aa':'alt_AA'}, inplace=True)
 
-fcy1_dms_long = pd.melt(fcy1_dms, id_vars=['pos_alignment', 'alt_AA','shift_CN','fdr_epistasis'], var_name="Species", value_name='phenotype',value_vars=['predicted_func_score_SC','predicted_func_score_CN'])#['beta_SC','beta_CN']
-fcy1_dms_long['Species'] = fcy1_dms_long['Species'].str.replace('predicted_func_score_', '')
+fcy1_dms_long = pd.melt(fcy1_dms, id_vars=['pos_alignment', 'alt_AA','shift_CN','fdr_epistasis','ds'], var_name="Species", value_name='phenotype',value_vars=['SC__s','CN__s'])#['beta_SC','beta_CN']
+fcy1_dms_long['Species'] = fcy1_dms_long['Species'].str.replace('__s', '')
 label = fcy1_dms.melt(id_vars=['pos_alignment','alt_AA'],value_vars=['SC__label', 'CN__label'],var_name='Species', value_name='label')
 label['Species'] = label['Species'].str.replace('__label', '')
 fcy1_dms_long = pd.merge(fcy1_dms_long, label, on = ['Species','pos_alignment','alt_AA'])
@@ -242,11 +242,11 @@ ref_props = aa_reduced.add_prefix('wt_')
 ref_props = ref_props.rename(columns={'wt_Aminoacid.1.letter': 'wt_AA'})
 
 #%% Others features
-# fcy1_features = pd.read_csv(f'{wkdir}features/S_table_6.csv', index_col=0)
-# fcy1_features = fcy1_features[['codon', 'wt', 'measured', 'interface', 'r4s_score', 'temp', 'dist_act_site']]
-# fcy1_features.rename(columns = {'codon':'position','wt':'wt_AA','measured':'alt_AA'}, inplace=True)
-# fcy1_features['Species'] = 'SC'
-# fcy1_features = pd.merge(fcy1_features, alignment).drop(columns=['Species','wt_AA','position'])
+fcy1_features = pd.read_csv(f'{wkdir}features/S_table_6.csv', index_col=0)
+fcy1_features = fcy1_features[['codon', 'wt', 'measured', 'interface', 'r4s_score', 'temp', 'dist_act_site']]
+fcy1_features.rename(columns = {'codon':'position','wt':'wt_AA','measured':'alt_AA'}, inplace=True)
+fcy1_features['Species'] = 'SC'
+fcy1_features = pd.merge(fcy1_features, alignment).drop(columns=['Species','wt_AA','position'])
 
 
 #%% Merge all features
@@ -260,6 +260,7 @@ features = pd.merge(features, contact)
 features = pd.merge(features, evo, how = 'left')
 features = pd.merge(features, alt_props, on='alt_AA')
 features = pd.merge(features, ref_props, on='wt_AA')
+features['site type'].fillna('not coupled', inplace=True)
 #features = pd.merge(features, fcy1_features)
 
 numeric_features = features.select_dtypes(include=[np.number])
