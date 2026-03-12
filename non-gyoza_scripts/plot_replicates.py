@@ -60,13 +60,13 @@ def plot_replicate_scatter(df, spearman_df, outpath):
     sns.set_theme(
         rc={
             "font.family": "Arial",
-            "font.size": 5,
-            "legend.title_fontsize": 5,
-            "legend.fontsize": 5,
-            "axes.labelsize": 5,
-            "axes.titlesize": 5,
-            "xtick.labelsize": 5,
-            "ytick.labelsize": 5,
+            "font.size": 7,
+            "legend.title_fontsize": 7,
+            "legend.fontsize": 7,
+            "axes.labelsize": 7,
+            "axes.titlesize": 7,
+            "xtick.labelsize": 7,
+            "ytick.labelsize": 7,
             "xtick.major.pad": 2,
             "ytick.major.pad": 2,
             "xtick.bottom": True,
@@ -99,7 +99,7 @@ def plot_replicate_scatter(df, spearman_df, outpath):
         for j, (_, row) in enumerate(sub.iterrows()):
             ax.text(
                 0.05,
-                0.90 - 0.08 * j,  # vertical offset
+                0.90 - 0.1 * j,  # vertical offset
                 f'{row["Compared timepoints"]}: ρ={row["rho"]:.2f}',
                 color=color_map[row["Compared timepoints"]],
                 transform=ax.transAxes,
@@ -134,18 +134,18 @@ def main(df_files, outpath):
 
     # Rename sample attributes <> titles
     label_map = {
-        "CN__a__F1": "CnCD mat a F1",
-        "CN__a__F2": "CnCD mat a F2",
-        "CN__a__F3": "CnCD mat a F3",
-        "CN__alp__F1": "CnCD mat α F1",
-        "CN__alp__F2": "CnCD mat α F2",
-        "CN__alp__F3": "CnCD mat α F3",
-        "SC__a__F1": "ScCD mat a F1",
-        "SC__a__F2": "ScCD mat a F2",
-        "SC__a__F3": "ScCD mat a F3",
-        "SC__alp__F1": "ScCD mat α F1",
-        "SC__alp__F2": "ScCD mat α F2",
-        "SC__alp__F3": "ScCD mat α F3",
+        "CN__a__F1": "CnCD $\it{MATa}$ F1",
+        "CN__a__F2": "CnCD $\it{MATa}$ F2",
+        "CN__a__F3": "CnCD $\it{MATa}$ F3",
+        "CN__alp__F1": "CnCD $\it{MATα}$ F1",
+        "CN__alp__F2": "CnCD $\it{MATα}$ F2",
+        "CN__alp__F3": "CnCD $\it{MATα}$ F3",
+        "SC__a__F1": "ScCD $\it{MATa}$ F1",
+        "SC__a__F2": "ScCD $\it{MATa}$ F2",
+        "SC__a__F3": "ScCD $\it{MATa}$ F3",
+        "SC__alp__F1": "ScCD $\it{MATα}$ F1",
+        "SC__alp__F2": "ScCD $\it{MATα}$ F2",
+        "SC__alp__F3": "ScCD $\it{MATα}$ F3",
     }
     repwide["Sample attributes"] = repwide["Sample attributes"].map(label_map)
 

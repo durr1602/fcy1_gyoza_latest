@@ -26,6 +26,10 @@ python -m ipykernel install --user --name=fcy1_env
 > [!IMPORTANT]
 > In order to run all analyses described below, simply run [this driver notebook](./non-gyoza_notebooks/driver.ipynb).
 
+## Dose-response curves
+
+Before analyzing DMS data, we first generated dose-response curves using [this notebook](./dose-response/dose-response.ipynb).
+
 ## Plot correlation between replicates
 
 [This script](./non-gyoza_scripts/plot_replicates.py) was used to plot correlation between replicates at each time point, using gyōza-generated data.
