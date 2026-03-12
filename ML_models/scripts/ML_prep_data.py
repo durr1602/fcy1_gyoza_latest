@@ -123,11 +123,11 @@ def parse_buriedness_csv(csv_file: str, chain: str = "A") -> pd.DataFrame:
     return df
 
 #%% DMS data
-label = pd.read_csv(f'{wkdir}/../non-gyoza_results/df/resistance_labels.csv')
-label = label[['pos_alignment', 'CN__pos', 'SC__pos', 'CN__wtaa', 'SC__wtaa',
+resistance_labels = pd.read_csv(f'{wkdir}/../non-gyoza_results/df/resistance_labels.csv')
+resistance_labels = resistance_labels[['pos_alignment', 'CN__pos', 'SC__pos', 'CN__wtaa', 'SC__wtaa',
        'conservation', 'alt_aa','CN__label', 'SC__label', 'CN__s', 'SC__s','ds']]
-fcy1_dms = pd.read_csv(f'{wkdir}/../non-gyoza_results/df/epistasis_labels.csv') # new classification computed by Soham with an epistatic model
-fcy1_dms = pd.merge(label,fcy1_dms)
+epistasis_labels = pd.read_csv(f'{wkdir}/../non-gyoza_results/df/epistasis_labels.csv') # new classification computed by Soham with an epistatic model
+fcy1_dms = pd.merge(resistance_labels,epistasis_labels)
 fcy1_dms.rename(columns = {'position_aln':'pos_alignment','alt_aa':'alt_AA'}, inplace=True)
 
 fcy1_dms_long = pd.melt(fcy1_dms, id_vars=['pos_alignment', 'alt_AA','shift_CN','fdr_epistasis','ds'], var_name="Species", value_name='phenotype',value_vars=['SC__s','CN__s'])#['beta_SC','beta_CN']
@@ -195,11 +195,6 @@ contact = pd.read_csv(f'{wkdir}features/conserved_contact.csv', index_col=0)
 contact = contact[contact['chain']=='A'].drop(columns=['chain','Species'])
 contact = pd.merge(contact,alignment)
 
-#%% Evolutionary couplings data
-evo = pd.read_excel('/home/alicia-pageau/Downloads/coupled_sites_environment_0.99.xlsx')
-evo = evo[['pos_alignment','alt_aa','site type']].rename(columns={'alt_aa':'alt_AA'}).fillna('not coupled') # set same coupling env for both species at aligned pos
-
-
 #%% AA properties
 aa = pd.read_table(f'{wkdir}features/aminoAcidProperties.txt')
 id_col = 'Aminoacid.1.letter'
@@ -249,7 +244,6 @@ features = pd.merge(features, rsa)
 features = pd.merge(features, buriedness)
 features = pd.merge(features, zinc)
 features = pd.merge(features, contact)
-features = pd.merge(features, evo, how = 'left')
 features = pd.merge(features, alt_props, on='alt_AA')
 features = pd.merge(features, ref_props, on='wt_AA')
 features['site type'].fillna('not coupled', inplace=True)
