@@ -21,6 +21,11 @@ Use this command line to export the kernelspecs:
 python -m ipykernel install --user --name=fcy1_env
 ```
 
+## Reproduce analyses
+
+> [!IMPORTANT]
+> In order to run all analyses described below, simply run [this driver notebook](./non-gyoza_notebooks/driver.ipynb).
+
 ## Plot correlation between replicates
 
 [This script](./non-gyoza_scripts/plot_replicates.py) was used to plot correlation between replicates at each time point, using gyōza-generated data.
@@ -73,7 +78,14 @@ At this stage, we then excluded substitutions introducing the wild-type residue 
 
 ## Fit global epistasis model
 
-[This notebook](./non-gyoza_notebooks/global_epistasis_base_model_fitting.ipynb) was used to fit a global epistasis model, implemented with [multidms v1.2.0](https://github.com/matsengrp/multidms), to identify cases of specific epistasis.
+[This notebook](./epistasis/step1_global_epistasis_base_model_fitting.ipynb) was used to fit a global epistasis model, implemented with [multidms v1.2.0](https://github.com/matsengrp/multidms), to identify cases of specific epistasis.
 
-> [!WARNING]
-> This section is currently under construction
+## Classify mutants as epistatic
+
+[This notebook](./epistasis/step2_epistasis_classification.ipynb) was used to classify mutants as epistatic. Briefly, a null distribution of epistatic shift for nonsense mutants was generated from 10,000 bootstrap replicates. An empirical p-value was calculated for each missense mutants and adjusted with Benjamini-Hochberg correction (0.1% false discovery rate).
+
+## Plot epistatic mutants
+
+[This notebook](./epistasis/step3_epistasis_scatterplot.ipynb) was used to plot epistatic mutants.
+
+[This notebook](./non-gyoza_notebooks/defattr.ipynb) was used to generate defattr files in order to plot the proportion of epistatic mutants at each position onto the tertiary structures of ScCD and CnCD.
