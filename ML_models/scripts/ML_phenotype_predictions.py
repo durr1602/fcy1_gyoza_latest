@@ -14,7 +14,10 @@ import joblib
 import pandas as pd
 import numpy as np
 import seaborn as sns
+import matplotlib as mpl
 import matplotlib.pyplot as plt
+from matplotlib.colors import LinearSegmentedColormap
+from upsetplot import from_indicators, UpSet
 from scipy.stats import randint, uniform
 
 wkdir = '/home/alicia-pageau/Documents/antifungal_project/comparative_dms_fcy1/github/fcy1_gyoza_latest/ML_models/'
@@ -44,12 +47,29 @@ from imblearn.under_sampling import RandomUnderSampler
 
 from tqdm.auto import tqdm
 
-from matplotlib.colors import LinearSegmentedColormap
+rc={
+    "font.family":"Arial",
+    "font.size":7,
+    "legend.title_fontsize":7,
+    "legend.fontsize":7,
+    "axes.labelsize":7,
+    "axes.titlesize":7,
+    "xtick.labelsize":7,
+    "ytick.labelsize":7,
+    "xtick.major.pad":2,
+    "ytick.major.pad":2,
+    "xtick.bottom":True,
+    "ytick.left":True,
+    "xtick.major.size":2,
+    "ytick.major.size":2,
+}
 
+sns.set_theme(rc=rc,style="ticks")
+mpl.RcParams.update(rc)
 
 #%% Prep data - Classification model (resistant/sensitive)
 # Define which species is training and which is orthologue
-model_species = 'CN'       # can be 'CN' or 'SC'
+model_species = 'SC'       # can be 'CN' or 'SC'
 orthologue_species = {'CN': 'SC', 'SC': 'CN'}[model_species.upper()]
 
 # Load and clean the FCY1 mutation feature dataset
@@ -417,15 +437,15 @@ def plot_heatmap(df, dataset='Fold Score', savepath=None):
         plt.savefig(savepath, dpi=300, bbox_inches='tight')
         
 # Boxplot across CV folds
-plot_box_by_metric(results_df_long, savepath=f'figures/boxplots_metrics_phenotype_prediction_{model_species}.png')
+plot_box_by_metric(results_df_long, savepath=f'figures/boxplots_metrics_phenotype_prediction_{model_species}.svg')
 
 # Heatmap of mean fold scores
-plot_heatmap(results_df_long, savepath=f'figures/heatmaps_means_metrics_phenotype_prediction_{model_species}.png')
+plot_heatmap(results_df_long, savepath=f'figures/heatmaps_means_metrics_phenotype_prediction_{model_species}.svg')
 
 # Heatmap train, test, orthologue
-plot_heatmap(results_df_long, dataset='Train', savepath=f'figures/heatmaps_train_metrics_epistasis_prediction_{model_species}.png')
-plot_heatmap(results_df_long, dataset='Test', savepath=f'figures/heatmaps_test_metrics_epistasis_prediction_{model_species}.png')
-plot_heatmap(results_df_long, dataset='Orthologue', savepath=f'figures/heatmaps_ortho_metrics_epistasis_prediction_{model_species}.png')
+plot_heatmap(results_df_long, dataset='Train', savepath=f'figures/heatmaps_train_metrics_epistasis_prediction_{model_species}.svg')
+plot_heatmap(results_df_long, dataset='Test', savepath=f'figures/heatmaps_test_metrics_epistasis_prediction_{model_species}.svg')
+plot_heatmap(results_df_long, dataset='Orthologue', savepath=f'figures/heatmaps_ortho_metrics_epistasis_prediction_{model_species}.svg')
 
 
 #%% Best model performance analysis
@@ -480,57 +500,53 @@ print(classification_report(y_ortho, pred_ortho))
 cm_train = confusion_matrix(y_model_train, pred_train)
 
 categories = ['Sensitive','Resistant']
-fig, ax = plt.subplots(figsize=(6,6))
-sns.set(font_scale=2)
+fig, ax = plt.subplots(1,1, figsize=(3,3))
 sns.heatmap(cm_train, annot=True, cmap=model_species_color, fmt='', 
             xticklabels=categories,yticklabels=categories, 
-            cbar=False)
-plt.ylabel('True label')
+            cbar=False, annot_kws={"size":10})
+plt.ylabel('DMS label')
 plt.xlabel('Predicted label')
-plt.title('Phenotype model\nTrain')
-plt.savefig(f'figures/confusion_matrix_train_{model_species}.png', dpi=300, bbox_inches='tight')
+plt.savefig(f'figures/confusion_matrix_train_{model_species}.svg', dpi=300, bbox_inches='tight')
+plt.close(fig)
 
 # Test set
 cm_test = confusion_matrix(y_model_test, pred_test)
 
 categories = ['Sensitive','Resistant']
-fig, ax = plt.subplots(figsize=(6,6))
-sns.set(font_scale=2)
+fig, ax = plt.subplots(1,1, figsize=(3,3))
 sns.heatmap(cm_test, annot=True, cmap=model_species_color, fmt='', 
             xticklabels=categories,yticklabels=categories, 
-            cbar=False)
-plt.ylabel('True label')
+            cbar=False, annot_kws={"size":10})
+plt.ylabel('DMS label')
 plt.xlabel('Predicted label')
-plt.title('Phenotype model\nTest')
-plt.savefig(f'figures/confusion_matrix_test_{model_species}.png', dpi=300, bbox_inches='tight')
+plt.savefig(f'figures/confusion_matrix_test_{model_species}.svg', dpi=300, bbox_inches='tight')
+plt.close(fig)
 
 # Orthologue set
 cm_ortho = confusion_matrix(y_ortho, pred_ortho)
 
 categories = ['Sensitive','Resistant']
-fig, ax = plt.subplots(figsize=(6,6))
-sns.set(font_scale=2)
+fig, ax = plt.subplots(1,1, figsize=(3,3))
 sns.heatmap(cm_ortho, annot=True, cmap=orthologue_species_color, fmt='', 
             xticklabels=categories,yticklabels=categories, 
-            cbar=False)
-plt.ylabel('True label')
+            cbar=False, annot_kws={"size":10})
+plt.ylabel('DMS label')
 plt.xlabel('Predicted label')
-plt.title('Phenotype model\nPredict Ortho')
-plt.savefig(f'figures/confusion_matrix_pred_{orthologue_species}.png', dpi=300, bbox_inches='tight')
+plt.savefig(f'figures/confusion_matrix_pred_{orthologue_species}.svg', dpi=300, bbox_inches='tight')
+plt.close(fig)
 
 ## Plot precision-recall curve for the testing set
+fig, ax = plt.subplots(1,1, figsize=(3,3))
 precision, recall, _ = precision_recall_curve(y_model_test, proba_test[:, 1])
 display = PrecisionRecallDisplay.from_predictions(
-    y_model_test, proba_test[:, 1], name="Balanced Random Forest", plot_chance_level=True
+    y_model_test, proba_test[:, 1], name="Balanced Random Forest", plot_chance_level=True,
+    ax = ax
 )
-plt.xticks(fontsize=10)
-plt.yticks(fontsize=10)
-plt.legend(fontsize=9)
-plt.title("Precision-Recall Curve\nTest", fontsize=12)
-plt.xlabel("Recall", fontsize=10)
-plt.ylabel("Precision", fontsize=10)
-plt.savefig(f'figures/precision_recall_curve_{model_species}_model.png', dpi=300, bbox_inches='tight')
-plt.show()
+plt.xlabel("Recall")
+plt.ylabel("Precision")
+plt.savefig(f'figures/precision_recall_curve_{model_species}_model.svg', dpi=300, bbox_inches='tight')
+plt.close(fig)
+
 
 ## Compute Shap values 
 # Test set
@@ -541,13 +557,9 @@ X_scaled = pd.DataFrame(
 )
 explainer = shap.Explainer(best_model.named_steps[list(best_model.named_steps)[-1]])
 shap_values = explainer(X_scaled)
-shap.summary_plot(shap_values.values[...,1], X_scaled,feature_names=X_scaled.columns)
-shap.summary_plot(shap_values.values[...,1], X_scaled, max_display = 5)
-plt.savefig(f'figures/shap_values_{model_species}_model.png', dpi=300, bbox_inches='tight')
-shap.dependence_plot('gemme', shap_values.values[...,1], X_scaled)
-shap.dependence_plot('ddG_stability_HM', shap_values.values[...,1], X_scaled)
-shap.dependence_plot('esm_score', shap_values.values[...,1], X_scaled)
-shap.dependence_plot('RSA', shap_values.values[...,1], X_scaled)
+shap.summary_plot(shap_values.values[...,1], X_scaled, max_display = 5, show=False)
+plt.savefig(f'figures/shap_values_{model_species}_model.svg', dpi=300, bbox_inches='tight')
+plt.close()
 
 # Orthologue set 
 shap.initjs()
@@ -557,11 +569,7 @@ X_ortho_scaled = pd.DataFrame(
 )
 explainer = shap.Explainer(best_model.named_steps[list(best_model.named_steps)[-1]])
 shap_values_ortho = explainer(X_ortho_scaled)
-shap.summary_plot(shap_values_ortho.values[...,1], X_ortho_scaled, max_display = 10)
-shap.dependence_plot('ddG_stability_HM', shap_values_ortho.values[...,1], X_ortho_scaled)
-shap.dependence_plot('esm_score', shap_values_ortho.values[...,1], X_ortho_scaled)
-shap.dependence_plot('RSA', shap_values_ortho.values[...,1], X_ortho_scaled)
-
+shap.summary_plot(shap_values_ortho.values[...,1], X_ortho_scaled, max_display = 5)
 
 
 #%% Add model results (predictions, probabilities, and confusion flags) to features dataframe 
@@ -641,7 +649,7 @@ data = data[(data['Species']==f'{orthologue_species}')] #& (data['dataset'] == '
 
 # Perform chi-square test
 from scipy.stats import chi2_contingency
-contingency_table = pd.crosstab(data['fdr_epistasis'], data[f'prediction_{model_species}_model'])
+contingency_table = pd.crosstab(data[f'prediction_{model_species}_model'],data['fdr_epistasis'])
 chi2, p, dof, expected = chi2_contingency(contingency_table)
 print(f"Chi-square statistic: {chi2}")
 print(f"P-value: {p}")
@@ -649,18 +657,68 @@ print(f"P-value: {p}")
 # Normalize the contingency table by rows to get proportions
 proportion_table = contingency_table.div(contingency_table.sum(axis=1), axis=0)
 
-# Epistatic variant proportion stacked bar plot
-proportion_table.plot(kind='bar', stacked=True, figsize=(6, 6), color=['skyblue', 'salmon'])
+# Option #1 - Epistatic variant proportion stacked bar plot
+fig, ax = plt.subplots(1,1, figsize=(3,3), dpi=300)
+proportion_table.plot(kind='bar', stacked=True, color=['#BBBBBB', '#4477AA'], ax = ax)
+plt.xticks(rotation=0)
+ax.set_xticklabels(['Classified', 'Mislassified'])
 plt.ylabel('Proportion')
-plt.xlabel('Epistasis')
-plt.legend(title='Prediction', bbox_to_anchor=(1, 0.5))
-plt.ylim(0, 1)  # Ensure the y-axis is proportion-based
+plt.xlabel(None)
+plt.legend(title='Epistasis', bbox_to_anchor=(1, 1),frameon=False)
+plt.ylim(0, 1)
+plt.savefig(f'figures/proportion_classified_epistatic_{model_species}_model.svg', dpi=300, bbox_inches='tight')
+plt.close(fig)
+
+# Option #2
+contingency_table = pd.crosstab(data['fdr_epistasis'],data[f'prediction_{model_species}_model'])
+proportion_table = contingency_table.div(contingency_table.sum(axis=1), axis=0).reset_index()
+
+bar_colors = {
+    'no':  '#BBBBBB',  # gray
+    'yes': '#4477AA'   # blue
+}
+
+x = proportion_table['fdr_epistasis']
+classified_vals = proportion_table['classified']
+missclassified_vals = proportion_table['missclassified']
+
+fig, ax = plt.subplots(1,1, figsize=(3,3), dpi = 300)
+bar_width = 0.6
+
+for i, cat in enumerate(x):
+    base_color = bar_colors[cat]
+
+    # Classified (solid)
+    ax.bar([i], [classified_vals.iloc[i]],
+           width=bar_width,
+           color=base_color,
+           edgecolor='black',
+           linewidth=0.8)
+
+    # Missclassified (hatched)
+    ax.bar([i], [missclassified_vals.iloc[i]],
+           bottom=[classified_vals.iloc[i]],
+           width=bar_width,
+           color=base_color,
+           edgecolor='black',
+           linewidth=0.8,
+           hatch='///')
+
+ax.set_xticks(range(len(x)))
+ax.set_xticklabels(['Epistasic', 'Non Epistasic'])
+ax.set_xlabel(None)
+ax.set_ylabel('Proportion')
+ax.set_ylim(0, 1)
+classified_handle = ax.bar(0, 0, color='white', edgecolor='black',
+                           label='Classified')
+missclassified_handle = ax.bar(0, 0, color='white', edgecolor='black',
+                               hatch='///', label='Misclassified')
+ax.legend(frameon=False, bbox_to_anchor=(1, 1), loc='upper left')
 plt.tight_layout()
 plt.show()
 
-
 # Violin plot with transparency
-fig, ax = plt.subplots(figsize=(6, 5))
+fig, ax = plt.subplots(1,1, figsize=(3,3), dpi = 300)
 sns.violinplot(
     data=data, x=f"confusion_matrix_{model_species}_model", y='phenotype', 
     palette=['darkgray','red'], alpha=0.5, ax=ax,
@@ -678,7 +736,24 @@ ax.set_xticklabels(["True Sensitive", "False Resistant", "True Resistant", "Fals
 plt.xticks(rotation=45, ha='right', rotation_mode='anchor')
 plt.xlabel("Prediction outcome")
 plt.ylabel("Selection coefficient")
-sns.set(font_scale=1)
-plt.show()
+plt.savefig(f'figures/violin_classified_epistatic_{model_species}_model.svg', dpi=300, bbox_inches='tight')
+plt.close(fig)
 
+
+# Upset plot
+upset_data = data[['fdr_epistasis', f'prediction_{model_species}_model','phenotype']].copy()
+upset_data[f'prediction_{model_species}_model'] = upset_data[f'prediction_{model_species}_model'].map({'classified': True, 'misclassified': False})
+upset_data['fdr_epistasis'] = upset_data['fdr_epistasis'].map({'yes': True, 'no': False})
+upset_data = upset_data.rename(columns={
+    'fdr_epistasis': 'Epistatic',
+    f'prediction_{model_species}_model': 'Classified'
+})
+indicators = ['Epistatic', 'Classified']
+series = from_indicators(indicators=indicators, data=upset_data)
+
+fig = plt.figure(dpi=300)
+up = UpSet(series, show_counts=True)
+up.plot(fig=fig)
+plt.savefig(f'figures/upset_classified_epistatic_{model_species}_model.svg', dpi=300, bbox_inches='tight')
+plt.close(fig)
 
