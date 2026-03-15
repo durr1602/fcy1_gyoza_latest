@@ -69,7 +69,7 @@ mpl.RcParams.update(rc)
 
 #%% Prep data - Classification model (resistant/sensitive)
 # Define which species is training and which is orthologue
-model_species = 'SC'       # can be 'CN' or 'SC'
+model_species = 'CN'       # can be 'CN' or 'SC'
 orthologue_species = {'CN': 'SC', 'SC': 'CN'}[model_species.upper()]
 
 # Load and clean the FCY1 mutation feature dataset
@@ -555,9 +555,15 @@ X_scaled = pd.DataFrame(
     best_model.named_steps['transformation'].transform(X_model_test),
     columns=X_model_test.columns, index=X_model_test.index
 )
+X_scaled.rename(columns={'ddG_stability_HM':'ddG (stability)',
+                         'esm_score':'ESM score',
+                         'gemme':'GEMME'}, inplace=True)
 explainer = shap.Explainer(best_model.named_steps[list(best_model.named_steps)[-1]])
 shap_values = explainer(X_scaled)
-shap.summary_plot(shap_values.values[...,1], X_scaled, max_display = 5, show=False)
+
+fig, ax = plt.subplots(1,1, figsize=(6,3))
+shap.plots.beeswarm(shap_values[...,1], max_display = 4, ax = ax, show=False, plot_size=None, group_remaining_features=False)
+plt.xlabel("SHAP value")
 plt.savefig(f'figures/shap_values_{model_species}_model.svg', dpi=300, bbox_inches='tight')
 plt.close()
 
@@ -569,8 +575,7 @@ X_ortho_scaled = pd.DataFrame(
 )
 explainer = shap.Explainer(best_model.named_steps[list(best_model.named_steps)[-1]])
 shap_values_ortho = explainer(X_ortho_scaled)
-shap.summary_plot(shap_values_ortho.values[...,1], X_ortho_scaled, max_display = 5)
-
+shap.plots.beeswarm(shap_values_ortho[...,1], max_display = 4, group_remaining_features=False)
 
 #%% Add model results (predictions, probabilities, and confusion flags) to features dataframe 
 best_model = joblib.load(f"best_model_{model_species}.joblib")
