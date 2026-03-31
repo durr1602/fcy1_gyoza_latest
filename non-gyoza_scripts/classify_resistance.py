@@ -83,13 +83,13 @@ bincat = (
 
 rc_dict = {
     "font.family": "Arial",
-    "font.size": 10,
+    "font.size": 14,
     "axes.linewidth": 2,
     "grid.linewidth": 2,
-    "axes.labelsize": 10,
-    "axes.titlesize": 10,
-    "xtick.labelsize": 10,
-    "ytick.labelsize": 10,
+    "axes.labelsize": 14,
+    "axes.titlesize": 14,
+    "xtick.labelsize": 14,
+    "ytick.labelsize": 14,
     "xtick.major.pad": 2,
     "ytick.major.pad": 2,
     "xtick.major.size": 4,
