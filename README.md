@@ -80,6 +80,11 @@ At this stage, we then excluded substitutions introducing the wild-type residue 
 
 [This notebook](./non-gyoza_notebooks/conservation.ipynb) was used to compare conserved vs divergent sites.
 
+## Machine learning model
+
+[This script](./ML_models/scripts/ML_prep_data.py) was used to concatenate and format features into a DataFrame.
+[This script](./ML_models/scripts/ML_phenotype_predictions.py) was used to run model selection and analyse performance.
+
 ## Fit global epistasis model
 
 [This notebook](./epistasis/step1_global_epistasis_base_model_fitting.ipynb) was used to fit a global epistasis model, implemented with [multidms v1.2.0](https://github.com/matsengrp/multidms), to identify cases of specific epistasis.
