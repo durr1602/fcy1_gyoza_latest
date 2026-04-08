@@ -26,6 +26,10 @@ python -m ipykernel install --user --name=fcy1_env
 > [!IMPORTANT]
 > In order to run all analyses described below, simply run [this driver notebook](./non-gyoza_notebooks/driver.ipynb).
 
+## Dose-response curves
+
+Before analyzing DMS data, we first generated dose-response curves using [this notebook](./dose-response/dose-response.ipynb).
+
 ## Plot correlation between replicates
 
 [This script](./non-gyoza_scripts/plot_replicates.py) was used to plot correlation between replicates at each time point, using gyōza-generated data.
@@ -75,6 +79,11 @@ At this stage, we then excluded substitutions introducing the wild-type residue 
 ## Effect of conservation on epistasis
 
 [This notebook](./non-gyoza_notebooks/conservation.ipynb) was used to compare conserved vs divergent sites.
+
+## Machine learning model
+
+[This script](./ML_models/scripts/ML_prep_data.py) was used to concatenate and format features into a DataFrame.
+[This script](./ML_models/scripts/ML_phenotype_predictions.py) was used to run model selection and analyse performance.
 
 ## Fit global epistasis model
 
