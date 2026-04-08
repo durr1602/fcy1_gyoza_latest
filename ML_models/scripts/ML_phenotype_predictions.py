@@ -19,6 +19,7 @@ import matplotlib.pyplot as plt
 from matplotlib.colors import LinearSegmentedColormap
 from upsetplot import from_indicators, UpSet
 from scipy.stats import randint, uniform
+import matplotlib.gridspec as gridspec
 
 wkdir = '/home/alicia-pageau/Documents/antifungal_project/comparative_dms_fcy1/github/fcy1_gyoza_latest/ML_models/'
 os.chdir(wkdir)
@@ -69,7 +70,7 @@ mpl.RcParams.update(rc)
 
 #%% Prep data - Classification model (resistant/sensitive)
 # Define which species is training and which is orthologue
-model_species = 'CN'       # can be 'CN' or 'SC'
+model_species = 'SC'       # can be 'CN' or 'SC'
 orthologue_species = {'CN': 'SC', 'SC': 'CN'}[model_species.upper()]
 
 # Load and clean the FCY1 mutation feature dataset
@@ -90,8 +91,6 @@ data['label'] = data['label'].map({'resistant': 1, 'sensitive': 0})
 # Train/test split the data for each species
 model_df = data[data['Species'] == model_species].copy()
 ortho_df = data[data['Species'] == orthologue_species].copy()
-SC = data[data['Species'] == 'SC']
-CN = data[data['Species'] == 'CN']
 
 X_model = model_df.drop(columns=['label','fdr_epistasis','Species','pos_alignment'])
 X_ortho = ortho_df.drop(columns=['label','fdr_epistasis','Species','pos_alignment'])
@@ -647,10 +646,69 @@ data = pd.concat([model_df, ortho_df], axis=0).reset_index(drop=True)
 data = pd.merge(data, df)
 data.to_csv(f"{wkdir}/FCY1_{model_species}_model_results.csv")
 
-#%% Analyse model result
 
-data = pd.read_csv(f"{wkdir}/FCY1_{model_species}_model_results.csv")
+#%% Analyse model result
+wt_cols = ['ddG_stability_HM','RSA','gemme','esm_score']
+wide = data.pivot_table(index='pos_alignment', columns='Species', values=wt_cols, aggfunc='first')
+cn = wide.xs('CN', level='Species', axis=1)
+sc = wide.xs('SC', level='Species', axis=1)
+cn, sc = cn.align(sc, join='inner', axis=1)
+delta_df = (cn - sc).rename(columns=lambda c: f'delta_wt_{c[0:]}')
+delta_df = delta_df.reset_index().fillna(0)
+delta_df = abs(delta_df)
+features = pd.merge(data, delta_df, on='pos_alignment')
+features = features.drop_duplicates()
+data = features.copy()
+#data = pd.read_csv(f"{wkdir}/FCY1_{model_species}_model_results.csv")
 data = data[(data['Species']==f'{orthologue_species}')] #& (data['dataset'] == 'test')]#& (data['label'] == 'resistant')]
+
+data[f'prediction_{model_species}_model'] = data[f'prediction_{model_species}_model'].map({'classified': True, 'misclassified': False})
+data['fdr_epistasis'] = data['fdr_epistasis'].map({'yes': True, 'no': False})
+
+
+delta_features = [
+    'delta_wt_ddG_stability_HM',
+    'delta_wt_RSA',
+    'delta_wt_gemme',
+    'delta_wt_esm_score'
+]
+
+summary = (
+    data
+    .groupby('fdr_epistasis')[delta_features]
+    .agg(['median', 'mean', 'std', 'count'])
+)
+
+from scipy.stats import mannwhitneyu
+
+results = []
+
+for feat in delta_features:
+    epi = data.loc[data['fdr_epistasis'], feat].dropna()
+    non_epi = data.loc[~data['fdr_epistasis'], feat].dropna()
+
+    stat, p = mannwhitneyu(epi, non_epi, alternative='two-sided')
+
+    results.append({
+        'feature': feat,
+        'p_value': p,
+        'median_epistatic': epi.median(),
+        'median_non_epistatic': non_epi.median()
+    })
+
+test = pd.DataFrame(results).sort_values('p_value')
+
+
+for feat in delta_features:
+    plt.figure(figsize=(4,4))
+    sns.violinplot(
+        data=data,
+        x='fdr_epistasis',
+        y=feat,
+        inner='box'
+    )
+    plt.title(feat)
+    plt.show()
 
 # Perform chi-square test
 from scipy.stats import chi2_contingency
@@ -662,7 +720,7 @@ print(f"P-value: {p}")
 # Normalize the contingency table by rows to get proportions
 proportion_table = contingency_table.div(contingency_table.sum(axis=1), axis=0)
 
-# Option #1 - Epistatic variant proportion stacked bar plot
+# Epistatic variant proportion stacked bar plot
 fig, ax = plt.subplots(1,1, figsize=(3,3), dpi=300)
 proportion_table.plot(kind='bar', stacked=True, color=['#BBBBBB', '#4477AA'], ax = ax)
 plt.xticks(rotation=0)
@@ -674,53 +732,6 @@ plt.ylim(0, 1)
 plt.savefig(f'figures/proportion_classified_epistatic_{model_species}_model.svg', dpi=300, bbox_inches='tight')
 plt.close(fig)
 
-# Option #2
-contingency_table = pd.crosstab(data['fdr_epistasis'],data[f'prediction_{model_species}_model'])
-proportion_table = contingency_table.div(contingency_table.sum(axis=1), axis=0).reset_index()
-
-bar_colors = {
-    'no':  '#BBBBBB',  # gray
-    'yes': '#4477AA'   # blue
-}
-
-x = proportion_table['fdr_epistasis']
-classified_vals = proportion_table['classified']
-missclassified_vals = proportion_table['missclassified']
-
-fig, ax = plt.subplots(1,1, figsize=(3,3), dpi = 300)
-bar_width = 0.6
-
-for i, cat in enumerate(x):
-    base_color = bar_colors[cat]
-
-    # Classified (solid)
-    ax.bar([i], [classified_vals.iloc[i]],
-           width=bar_width,
-           color=base_color,
-           edgecolor='black',
-           linewidth=0.8)
-
-    # Missclassified (hatched)
-    ax.bar([i], [missclassified_vals.iloc[i]],
-           bottom=[classified_vals.iloc[i]],
-           width=bar_width,
-           color=base_color,
-           edgecolor='black',
-           linewidth=0.8,
-           hatch='///')
-
-ax.set_xticks(range(len(x)))
-ax.set_xticklabels(['Epistasic', 'Non Epistasic'])
-ax.set_xlabel(None)
-ax.set_ylabel('Proportion')
-ax.set_ylim(0, 1)
-classified_handle = ax.bar(0, 0, color='white', edgecolor='black',
-                           label='Classified')
-missclassified_handle = ax.bar(0, 0, color='white', edgecolor='black',
-                               hatch='///', label='Misclassified')
-ax.legend(frameon=False, bbox_to_anchor=(1, 1), loc='upper left')
-plt.tight_layout()
-plt.show()
 
 # Violin plot with transparency
 fig, ax = plt.subplots(1,1, figsize=(3,3), dpi = 300)
@@ -746,19 +757,319 @@ plt.close(fig)
 
 
 # Upset plot
-upset_data = data[['fdr_epistasis', f'prediction_{model_species}_model','phenotype']].copy()
+upset_data = data[['fdr_epistasis', f'prediction_{model_species}_model','phenotype','label']].copy()
 upset_data[f'prediction_{model_species}_model'] = upset_data[f'prediction_{model_species}_model'].map({'classified': True, 'misclassified': False})
 upset_data['fdr_epistasis'] = upset_data['fdr_epistasis'].map({'yes': True, 'no': False})
+upset_data['label'] = upset_data['label'].map({'resistant': True, 'sensitive': False})
 upset_data = upset_data.rename(columns={
     'fdr_epistasis': 'Epistatic',
-    f'prediction_{model_species}_model': 'Classified'
+    f'prediction_{model_species}_model': 'Classified',
+    'label' : 'Resistant'
 })
-indicators = ['Epistatic', 'Classified']
+indicators = ['Epistatic', 'Classified','Resistant']
 series = from_indicators(indicators=indicators, data=upset_data)
 
 fig = plt.figure(dpi=300)
 up = UpSet(series, show_counts=True)
 up.plot(fig=fig)
-plt.savefig(f'figures/upset_classified_epistatic_{model_species}_model.svg', dpi=300, bbox_inches='tight')
+plt.show()
+#plt.savefig(f'figures/upset_classified_epistatic_{model_species}_model.svg', dpi=300, bbox_inches='tight')
 plt.close(fig)
+
+#%% Create extended figure panel ML model
+best_model = joblib.load(f"best_model_{model_species}.joblib")
+
+custom_green = LinearSegmentedColormap.from_list("custom_green", ["#F7F7F7", "#1B7837"])
+custom_purple = LinearSegmentedColormap.from_list("custom_green", ["#F7F7F7", "#762A83"])
+if model_species == 'SC' :
+    model_species_color = custom_green
+    orthologue_species_color = custom_purple
+elif model_species == 'CN' :
+    model_species_color = custom_purple
+    orthologue_species_color = custom_green
+    
+## Predict phenotype probabilities
+# Test set
+pred_test = best_model.predict(X_model_test)
+proba_test = best_model.predict_proba(X_model_test)
+acc_test = accuracy_score(y_model_test, pred_test)
+prec_test = precision_score(y_model_test, pred_test)
+rec_test = recall_score(y_model_test, pred_test)
+cm_test = confusion_matrix(y_model_test, pred_test)
+
+# Orthologue set
+pred_ortho = best_model.predict(X_ortho)
+proba_ortho = best_model.predict_proba(X_ortho)
+acc_ortho = accuracy_score(y_ortho, pred_ortho)
+prec_ortho = precision_score(y_ortho, pred_ortho)
+rec_ortho = recall_score(y_ortho, pred_ortho)
+cm_ortho = confusion_matrix(y_ortho, pred_ortho)
+
+
+## Compute shap values
+X_scaled = pd.DataFrame(
+    best_model.named_steps['transformation'].transform(X_model_test),
+    columns=X_model_test.columns, index=X_model_test.index
+)
+X_scaled.rename(columns={'ddG_stability_HM':'ddG',
+                         'esm_score':'ESM',
+                         'gemme':'GEMME'}, inplace=True)
+explainer = shap.Explainer(best_model.named_steps[list(best_model.named_steps)[-1]])
+shap_values = explainer(X_scaled)
+
+# ----------------------------
+# Create figure panel
+# ----------------------------
+fig = plt.figure(figsize=(7, 5), dpi = 300)
+
+# GridSpec: 2 rows, 3 columns
+gs = fig.add_gridspec(2, 3, height_ratios=[1.2, 1], width_ratios=[1,1,1])  
+
+# ---------- Panel A: Test confusion matrix ----------
+axA = fig.add_subplot(gs[0,0])
+sns.heatmap(
+    cm_test, annot=True, cmap=model_species_color, fmt='',
+    xticklabels=['Sensitive','Resistant'],
+    yticklabels=['Sensitive','Resistant'],
+    cbar=False, ax=axA
+)
+axA.set_ylabel("DMS label")
+axA.set_xlabel("Predicted")
+axA.text(-0.25, 1.10, "a", transform=axA.transAxes, weight='bold')
+axA.text(0.5, 1.20,
+         f"Accuracy = {acc_test:.2f}\nPrecision = {prec_test:.2f}\nRecall = {rec_test:.2f}",
+         ha='center', va='top', transform=axA.transAxes)
+
+# ---------- Panel B: Orthologue confusion matrix ----------
+axB = fig.add_subplot(gs[0,1])
+sns.heatmap(
+    cm_ortho, annot=True, cmap=orthologue_species_color, fmt='',
+    xticklabels=['Sensitive','Resistant'],
+    yticklabels=['Sensitive','Resistant'],
+    cbar=False, ax=axB
+)
+axB.set_ylabel("DMS label")
+axB.set_xlabel("Predicted")
+axB.text(-0.25, 1.10, "b", transform=axB.transAxes, weight='bold')
+axB.text(0.5, 1.20,
+         f"Accuracy = {acc_ortho:.2f}\nPrecision = {prec_ortho:.2f}\nRecall = {rec_ortho:.2f}",
+         ha='center', va='top', transform=axB.transAxes)
+
+# ---------- Panel C: PrecisionRecall curve ----------
+axC = fig.add_subplot(gs[0,2])
+PrecisionRecallDisplay.from_predictions(
+    y_model_test, proba_test[:,1], name="Balanced RF",
+    plot_chance_level=True, ax=axC
+)
+axC.set_xlabel("Recall")
+axC.set_ylabel("Precision")
+axC.text(-0.25, 1.10, "c", transform=axC.transAxes, weight='bold')
+
+
+# ---------- Panel D: SHAP values (full width bottom row) ----------
+axD = fig.add_subplot(gs[1,:])
+plt.sca(axD)
+axD.set_box_aspect(0.375)
+shap.plots.beeswarm(
+    shap_values[...,1],
+    max_display=4,
+    ax=axD,
+    show=False,
+    plot_size=None,
+    group_remaining_features=False
+)
+cbar = fig.axes[-1]
+cbar.set_ylabel(cbar.get_ylabel(), fontsize=7)
+cbar.tick_params(labelsize=7)
+
+axD.tick_params(axis='y', labelsize=7)
+axD.tick_params(axis='x', labelsize=7)
+
+axD.set_xlabel("SHAP value", fontsize=7)
+axD.text(-0.20, 1.05, "d", transform=axD.transAxes, weight='bold')
+
+plt.tight_layout()
+plt.savefig(f"expended_fig_{model_species}_model.svg", dpi=300, bbox_inches='tight')
+plt.show()
+
+
+
+
+#%% Create the overall supp figure epistasis
+fig = plt.figure(figsize=(7, 3), dpi=300)
+gs = gridspec.GridSpec(1, 3, width_ratios=[1, 1, 1.5], wspace=0.4)
+
+# ----------------------
+# PANEL A  Stacked bar
+# ----------------------
+axA = fig.add_subplot(gs[0, 0])
+proportion_table.plot(kind='bar', stacked=True, color=['#BBBBBB', '#4477AA'], ax = axA)
+axA.set_xticks([0, 1])
+axA.set_xticklabels(['Classified', 'Misclassified'], rotation=0)
+axA.set_ylabel('Proportion')
+axA.set_xlabel(None)
+axA.legend(title='Epistasis', frameon=False,bbox_to_anchor=(0.5, 1.15),loc = 'upper center', ncol=2)
+axA.set_ylim(0, 1)
+axA.text(-0.25, 1.05, "a", transform=axA.transAxes, weight='bold')
+
+# ----------------------
+# PANEL B  UpSet plot empty space
+# ----------------------
+sub_gs = gs[0, 1].subgridspec(1, 1)
+axB = fig.add_subplot(sub_gs[0])
+
+axB.axis("off")  # hide the blank axis
+axB.text(-0.35, 1.05, "b", transform=axB.transAxes, weight='bold', va="bottom")
+
+
+# ----------------------
+# PANEL C  Violin + strip
+# ----------------------
+axC = fig.add_subplot(gs[0, 2])
+sns.violinplot(
+    data=data,
+    x=f"confusion_matrix_{model_species}_model",
+    y='phenotype',
+    palette=['darkgray','red'],
+    alpha=0.5,
+    linewidth=0.5,
+    ax=axC,
+    order=["TS", "FR", "TR", "FS"]
+)
+sns.stripplot(
+    data=data,
+    x=f"confusion_matrix_{model_species}_model",
+    y='phenotype',
+    palette=['darkgray','red'],
+    alpha=0.7,
+    ax=axC,
+    edgecolor='gray',
+    linewidth=0.5,
+    size = 3,
+    order=["TS", "FR", "TR", "FS"]
+)
+axC.axhline(y=0.555, linewidth=0.5, linestyle = '--', color='black')
+
+# axC.set_xticklabels(["True Sensitive", "False Resistant", 
+#                      "True Resistant", "False Sensitive"],
+#                      rotation=45, ha='right')
+axC.set_xlabel("Prediction outcome")
+axC.set_ylabel("Selection coefficient")
+axC.text(-0.25, 1.05, "c", transform=axC.transAxes, weight='bold')
+
+plt.tight_layout()
+#plt.show()
+plt.savefig("supp_fig_epistasis.svg", dpi=300, bbox_inches='tight')
+
+
+#%% Prep data to predict on orthologs
+# Load and clean the FCY1 mutation orthologue feature dataset
+df = pd.read_csv(f"{wkdir}/features/FCY1_features_ortho.csv", index_col=0)
+df = df[df['chain'] != 'B']
+
+# Keep mapping index IDs (for final nice output)
+id_index = df[['Species', 'pos_alignment', 'position', 'wt_AA', 'alt_AA', 'mutation']].copy()
+
+# Remove columns not intended as model features
+data = df.drop(columns=['position', 'wt_AA', 'alt_AA', 'chain', 'mutation'])
+data = data.drop(columns=[col for col in data.columns if col.startswith("alt_")])
+data = data.drop(columns=[col for col in data.columns if col.startswith("wt_")])
+
+# List of orthologue species
+species_list = [
+    'Aspergillus niger',
+    'Candida albicans',
+    'Nakaseomyces glabratus',
+    'Candida auris',
+    'Candida dubliniensis',
+    'Candida lusitaniae',
+    'Cryptococcus gattii'
+]
+
+# Columns that may contain NaNs
+cols_to_impute = [
+    'min_dist_to_ZN',
+    'proportion_contact_conserved',
+]
+
+# Storage for species-specific X matrices
+X_ortho_list = []
+species_labels = []
+
+# Loop through each orthologous species
+for sp in species_list:
+    df_sp = data[data['Species'] == sp].copy()
+
+    # Drop non-feature columns but keep pos_alignment for merging
+    df_sp = df_sp.drop(columns=['Species', 'pos_alignment'])
+
+    # Impute NaNs with per-column means
+    df_sp[cols_to_impute] = df_sp[cols_to_impute].fillna(df_sp[cols_to_impute].mean())
+
+    # Save features
+    X_ortho_list.append(df_sp)
+
+    # Keep species identity for final result
+    species_labels.extend([sp] * len(df_sp))
+
+# Concatenate feature matrices into final X_ortho
+X_ortho = pd.concat(X_ortho_list, axis=0).reset_index(drop=True)
+
+# Re-align id_index to the order of X_ortho
+id_index_sorted = id_index[id_index['Species'].isin(species_list)].reset_index(drop=True)
+
+# Separate X_ortho into two groups
+mask_Cgattii = (pd.Series(species_labels) == 'Cryptococcus gattii')
+
+X_ortho_CG = X_ortho[mask_Cgattii].reset_index(drop=True)
+X_ortho_other = X_ortho[~mask_Cgattii].reset_index(drop=True)
+
+species_CG = np.array(species_labels)[mask_Cgattii]
+species_other = np.array(species_labels)[~mask_Cgattii]
+
+id_CG = id_index_sorted[mask_Cgattii].reset_index(drop=True)
+id_other = id_index_sorted[~mask_Cgattii].reset_index(drop=True)
+
+# Load trained model
+SC_model = joblib.load("best_model_SC.joblib")
+CN_model = joblib.load("best_model_CN.joblib")
+
+# Predictions
+pred_other = SC_model.predict(X_ortho_other)
+proba_other = SC_model.predict_proba(X_ortho_other)[:, 1]
+
+pred_CG = CN_model.predict(X_ortho_CG)
+proba_CG = CN_model.predict_proba(X_ortho_CG)[:, 1]
+
+df_other = pd.DataFrame({
+    'Species': species_other,
+    'pos_alignment': id_other['pos_alignment'],
+    'position': id_other['position'],
+    'wt_AA': id_other['wt_AA'],
+    'alt_AA': id_other['alt_AA'],
+    'mutation': id_other['mutation'],
+    'Prediction': pred_other,
+    'Probability of resistance': proba_other
+})
+
+df_CG = pd.DataFrame({
+    'Species': species_CG,
+    'pos_alignment': id_CG['pos_alignment'],
+    'position': id_CG['position'],
+    'wt_AA': id_CG['wt_AA'],
+    'alt_AA': id_CG['alt_AA'],
+    'mutation': id_CG['mutation'],
+    'Prediction': pred_CG,
+    'Probability of resistance': proba_CG
+})
+
+pred_df = pd.concat([df_other, df_CG], axis=0).reset_index(drop=True)
+pred_df['Prediction'] = pred_df['Prediction'].map({1:'resistant', 0:'sensitive'})
+pred_df.to_csv('Table_X_Orthologs_predictions.csv')
+
+
+
+
+
+
 
