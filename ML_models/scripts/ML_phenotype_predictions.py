@@ -70,7 +70,7 @@ mpl.RcParams.update(rc)
 
 #%% Prep data - Classification model (resistant/sensitive)
 # Define which species is training and which is orthologue
-model_species = 'CN'       # can be 'CN' or 'SC'
+model_species = 'SC'       # can be 'CN' or 'SC'
 orthologue_species = {'CN': 'SC', 'SC': 'CN'}[model_species.upper()]
 
 # Load and clean the FCY1 mutation feature dataset
@@ -648,67 +648,8 @@ data.to_csv(f"{wkdir}/FCY1_{model_species}_model_results.csv")
 
 
 #%% Analyse model result
-# wt_cols = ['ddG_stability_HM','RSA','gemme','esm_score']
-# wide = data.pivot_table(index='pos_alignment', columns='Species', values=wt_cols, aggfunc='first')
-# cn = wide.xs('CN', level='Species', axis=1)
-# sc = wide.xs('SC', level='Species', axis=1)
-# cn, sc = cn.align(sc, join='inner', axis=1)
-# delta_df = (cn - sc).rename(columns=lambda c: f'delta_wt_{c[0:]}')
-# delta_df = delta_df.reset_index().fillna(0)
-# delta_df = abs(delta_df)
-# features = pd.merge(data, delta_df, on='pos_alignment')
-# features = features.drop_duplicates()
-# data = features.copy()
 data = pd.read_csv(f"{wkdir}/FCY1_{model_species}_model_results.csv")
 data = data[(data['Species']==f'{orthologue_species}')] #& (data['dataset'] == 'test')]#& (data['label'] == 'resistant')]
-
-# data[f'prediction_{model_species}_model'] = data[f'prediction_{model_species}_model'].map({'classified': True, 'misclassified': False})
-# data['fdr_epistasis'] = data['fdr_epistasis'].map({'yes': True, 'no': False})
-
-
-# delta_features = [
-#     'delta_wt_ddG_stability_HM',
-#     'delta_wt_RSA',
-#     'delta_wt_gemme',
-#     'delta_wt_esm_score'
-# ]
-
-# summary = (
-#     data
-#     .groupby('fdr_epistasis')[delta_features]
-#     .agg(['median', 'mean', 'std', 'count'])
-# )
-
-# from scipy.stats import mannwhitneyu
-
-# results = []
-
-# for feat in delta_features:
-#     epi = data.loc[data['fdr_epistasis'], feat].dropna()
-#     non_epi = data.loc[~data['fdr_epistasis'], feat].dropna()
-
-#     stat, p = mannwhitneyu(epi, non_epi, alternative='two-sided')
-
-#     results.append({
-#         'feature': feat,
-#         'p_value': p,
-#         'median_epistatic': epi.median(),
-#         'median_non_epistatic': non_epi.median()
-#     })
-
-# test = pd.DataFrame(results).sort_values('p_value')
-
-
-# for feat in delta_features:
-#     plt.figure(figsize=(4,4))
-#     sns.violinplot(
-#         data=data,
-#         x='fdr_epistasis',
-#         y=feat,
-#         inner='box'
-#     )
-#     plt.title(feat)
-#     plt.show()
 
 # Perform chi-square test
 from scipy.stats import chi2_contingency
@@ -729,30 +670,60 @@ plt.ylabel('Proportion')
 plt.xlabel(None)
 plt.legend(title='Epistasis', bbox_to_anchor=(1, 1),frameon=False)
 plt.ylim(0, 1)
-plt.savefig(f'figures/proportion_classified_epistatic_{model_species}_model.svg', dpi=300, bbox_inches='tight')
+plt.savefig(f'figures/proportion_{model_species}_model.svg', dpi=300, bbox_inches='tight')
+plt.savefig(f'figures/proportion_{model_species}_model.png', dpi=300, bbox_inches='tight')
 plt.close(fig)
 
-
-# Violin plot with transparency
+# Violin plot selection coeff
 fig, ax = plt.subplots(1,1, figsize=(3,3), dpi = 300)
 sns.violinplot(
     data=data, x=f"confusion_matrix_{model_species}_model", y='phenotype', 
-    palette=['darkgray','red'], alpha=0.5, ax=ax,
+    palette=['darkgray','red'], 
+    alpha=0.5, ax=ax,
     order=["TS", "FR", "TR", "FS"]
 )
 
 sns.stripplot(
     data=data, x=f"confusion_matrix_{model_species}_model", y='phenotype', 
-    palette=['darkgray','red'], alpha=0.7, ax=ax,
+    palette=['darkgray','red'], 
+    alpha=0.7, ax=ax,
     edgecolor='gray', linewidth=0.5,
     order=["TS", "FR", "TR", "FS"]
 )
-
+ax.axhline(y=0.55, linewidth=0.5, linestyle = '--', color='black')
 ax.set_xticklabels(["True Sensitive", "False Resistant", "True Resistant", "False Sensitive"])
 plt.xticks(rotation=45, ha='right', rotation_mode='anchor')
 plt.xlabel("Prediction outcome")
 plt.ylabel("Selection coefficient")
-plt.savefig(f'figures/violin_classified_epistatic_{model_species}_model.svg', dpi=300, bbox_inches='tight')
+plt.savefig(f'figures/violin_s_classified_epistatic_{model_species}_model.svg', dpi=300, bbox_inches='tight')
+plt.savefig(f'figures/violin_s_classified_epistatic_{model_species}_model.png', dpi=300, bbox_inches='tight')
+plt.show() 
+plt.close(fig)
+
+# Violin plot Shit CN
+fig, ax = plt.subplots(1,1, figsize=(3,3), dpi = 300)
+sns.violinplot(
+    data=data, x=f"confusion_matrix_{model_species}_model", y='shift_CN', 
+    alpha=0.5, ax=ax,
+    order=["TS", "FR", "TR", "FS"]
+)
+
+sns.stripplot(
+    data=data, x=f"confusion_matrix_{model_species}_model", y='shift_CN', 
+    hue = 'fdr_epistasis', palette=['#BBBBBB', '#4477AA'],#palette=['darkgray','red'], 
+    alpha=0.7, ax=ax,
+    edgecolor='gray', linewidth=0.5,
+    order=["TS", "FR", "TR", "FS"]
+)
+ax.axhline(y=0.62, linewidth=0.5, linestyle = '--', color='black')
+ax.axhline(y=-0.62, linewidth=0.5, linestyle = '--', color='black')
+ax.set_xticklabels(["True Sensitive", "False Resistant", "True Resistant", "False Sensitive"])
+plt.xticks(rotation=45, ha='right', rotation_mode='anchor')
+plt.xlabel("Prediction outcome")
+plt.ylabel("Shift CN")
+plt.savefig(f'figures/violin_shiftCN_{model_species}_model.svg', dpi=300, bbox_inches='tight')
+plt.savefig(f'figures/violin_shiftCN_{model_species}_model.png', dpi=300, bbox_inches='tight')
+plt.show() 
 plt.close(fig)
 
 
@@ -766,14 +737,15 @@ upset_data = upset_data.rename(columns={
     f'prediction_{model_species}_model': 'Classified',
     'label' : 'Resistant'
 })
-indicators = ['Epistatic', 'Classified','Resistant']
+indicators = ['Epistatic', 'Classified']#,'Resistant']
 series = from_indicators(indicators=indicators, data=upset_data)
 
 fig = plt.figure(dpi=300)
 up = UpSet(series, show_counts=True)
 up.plot(fig=fig)
+plt.savefig(f'figures/upset_{model_species}_model.svg', dpi=300, bbox_inches='tight')
+plt.savefig(f'figures/upset_{model_species}_model.png', dpi=300, bbox_inches='tight')
 plt.show()
-#plt.savefig(f'figures/upset_classified_epistatic_{model_species}_model.svg', dpi=300, bbox_inches='tight')
 plt.close(fig)
 
 #%% Create extended figure panel ML model
@@ -948,10 +920,6 @@ sns.stripplot(
     order=["TS", "FR", "TR", "FS"]
 )
 axC.axhline(y=0.555, linewidth=0.5, linestyle = '--', color='black')
-
-# axC.set_xticklabels(["True Sensitive", "False Resistant", 
-#                      "True Resistant", "False Sensitive"],
-#                      rotation=45, ha='right')
 axC.set_xlabel("Prediction outcome")
 axC.set_ylabel("Selection coefficient")
 axC.text(-0.25, 1.05, "c", transform=axC.transAxes, weight='bold')
