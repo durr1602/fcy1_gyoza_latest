@@ -247,13 +247,6 @@ alt_props = alt_props.rename(columns={'alt_Aminoacid.1.letter': 'alt_AA'})
 ref_props = aa_reduced.add_prefix('wt_')
 ref_props = ref_props.rename(columns={'wt_Aminoacid.1.letter': 'wt_AA'})
 
-#%% Others features
-fcy1_features = pd.read_csv(f'{wkdir}features/S_table_6.csv', index_col=0)
-fcy1_features = fcy1_features[['codon', 'wt', 'measured', 'interface', 'r4s_score', 'temp', 'dist_act_site']]
-fcy1_features.rename(columns = {'codon':'position','wt':'wt_AA','measured':'alt_AA'}, inplace=True)
-fcy1_features['Species'] = 'SC'
-fcy1_features = pd.merge(fcy1_features, alignment).drop(columns=['Species','wt_AA','position'])
-
 
 #%% Merge all features
 features = pd.merge(esm, ddg)
@@ -265,7 +258,6 @@ features = pd.merge(features, zinc)
 features = pd.merge(features, contact)
 features = pd.merge(features, alt_props, on='alt_AA')
 features = pd.merge(features, ref_props, on='wt_AA')
-#features = pd.merge(features, fcy1_features)
 
 numeric_features = features.select_dtypes(include=[np.number])
 corr_matrix = numeric_features.corr().abs()
@@ -278,16 +270,16 @@ delta_df = pd.DataFrame(delta_df, columns=[f'delta_{col[4:]}' for col in prop_co
 features = pd.concat([features, delta_df], axis=1)
 features = features.drop_duplicates()
 
-# Compute features difference (ref CN - ref SC)
-wt_cols = [col for col in ref_props.columns if col != 'wt_AA']
-wide = features.pivot_table(index='pos_alignment', columns='Species', values=wt_cols, aggfunc='first')
-cn = wide.xs('CN', level='Species', axis=1)
-sc = wide.xs('SC', level='Species', axis=1)
-cn, sc = cn.align(sc, join='inner', axis=1)
-delta_df = (cn - sc).rename(columns=lambda c: f'delta_wt_{c[3:]}')
-delta_df = delta_df.reset_index().fillna(0)
-features = pd.merge(features, delta_df, on='pos_alignment')
-features = features.drop_duplicates()
+# # Compute features difference (ref CN - ref SC)
+# wt_cols = [col for col in ref_props.columns if col != 'wt_AA']
+# wide = features.pivot_table(index='pos_alignment', columns='Species', values=wt_cols, aggfunc='first')
+# cn = wide.xs('CN', level='Species', axis=1)
+# sc = wide.xs('SC', level='Species', axis=1)
+# cn, sc = cn.align(sc, join='inner', axis=1)
+# delta_df = (cn - sc).rename(columns=lambda c: f'delta_wt_{c[3:]}')
+# delta_df = delta_df.reset_index().fillna(0)
+# features = pd.merge(features, delta_df, on='pos_alignment')
+# features = features.drop_duplicates()
 
 # Final ML features dataframe
 data_long = pd.merge(features, fcy1_dms_long, how='left')
@@ -471,64 +463,65 @@ delta_df = pd.DataFrame(delta_df, columns=[f'delta_{col[4:]}' for col in prop_co
 features_ortho = pd.concat([features_ortho, delta_df], axis=1)
 features_ortho = features_ortho.drop_duplicates()
 
-def compute_feature_differences(features_ortho, ref_species):
+# def compute_feature_differences(features_ortho, ref_species):
 
-    # 1. Identify numeric feature columns only
-    wt_cols = [col for col in ref_props.columns if col != 'wt_AA']
+#     # 1. Identify numeric feature columns only
+#     wt_cols = [col for col in ref_props.columns if col != 'wt_AA']
 
-    # 2. Pivot wide
-    wide = features_ortho.pivot_table(
-        index='pos_alignment',
-        columns='Species',
-        values=wt_cols,
-        aggfunc='first'
-    )
+#     # 2. Pivot wide
+#     wide = features_ortho.pivot_table(
+#         index='pos_alignment',
+#         columns='Species',
+#         values=wt_cols,
+#         aggfunc='first'
+#     )
 
-    # 3. Reference matrix
-    ref = wide.xs(ref_species, level='Species', axis=1)
+#     # 3. Reference matrix
+#     ref = wide.xs(ref_species, level='Species', axis=1)
 
-    # 4. Compute deltas
-    delta_frames = []
-    for species in wide.columns.get_level_values('Species').unique():
-        if species == ref_species:
-            continue
+#     # 4. Compute deltas
+#     delta_frames = []
+#     for species in wide.columns.get_level_values('Species').unique():
+#         if species == ref_species:
+#             continue
         
-        sp = wide.xs(species, level='Species', axis=1)
+#         sp = wide.xs(species, level='Species', axis=1)
 
-        # align
-        sp, ref_aligned = sp.align(ref, join='inner', axis=1)
+#         # align
+#         sp, ref_aligned = sp.align(ref, join='inner', axis=1)
 
-        # subtraction now ALWAYS numeric
-        delta = ref_aligned - sp
+#         # subtraction now ALWAYS numeric
+#         delta = ref_aligned - sp
 
-        # rename
-        delta = delta.rename(columns=lambda c: f'delta_wt_{c[3:]}')
-        delta = delta.reset_index()
-        delta['Species'] = species
-        delta_frames.append(delta)
+#         # rename
+#         delta = delta.rename(columns=lambda c: f'delta_wt_{c[3:]}')
+#         delta = delta.reset_index()
+#         delta['Species'] = species
+#         delta_frames.append(delta)
 
-    delta_all = pd.concat(delta_frames, ignore_index=True)
+#     delta_all = pd.concat(delta_frames, ignore_index=True)
 
-    # merge back
-    merged = features_ortho.merge(
-        delta_all,
-        on=['pos_alignment', 'Species'],
-        how='left'
-    )
-    return merged.drop_duplicates()
+#     # merge back
+#     merged = features_ortho.merge(
+#         delta_all,
+#         on=['pos_alignment', 'Species'],
+#         how='left'
+#     )
+#     return merged.drop_duplicates()
 
-ascomyces = compute_feature_differences(
-    features_ortho.loc[~features_ortho['Species'].isin(['Cryptococcus neoformans','Cryptococcus gattii'])],
-    ref_species='Saccharomyces cerevisiae'
-)
+# ascomyces = compute_feature_differences(
+#     features_ortho.loc[~features_ortho['Species'].isin(['Cryptococcus neoformans','Cryptococcus gattii'])],
+#     ref_species='Saccharomyces cerevisiae'
+# )
 
-crypto = compute_feature_differences(
-    features_ortho.loc[features_ortho['Species'].isin(['Cryptococcus neoformans','Cryptococcus gattii'])],
-    ref_species='Cryptococcus neoformans'
-)
+# crypto = compute_feature_differences(
+#     features_ortho.loc[features_ortho['Species'].isin(['Cryptococcus neoformans','Cryptococcus gattii'])],
+#     ref_species='Cryptococcus neoformans'
+# )
 
 # Final ML features dataframe
-features_ortho_long = pd.concat([ascomyces,crypto])
+#features_ortho_long = pd.concat([ascomyces,crypto])
+features_ortho_long = features_ortho.copy()
 features_ortho_long.rename(columns={'ddG':'ddG_stability_HM'},inplace = True)
 features_ortho_long.to_csv(f"{wkdir}features/FCY1_features_ortho.csv")
 

@@ -70,7 +70,7 @@ mpl.RcParams.update(rc)
 
 #%% Prep data - Classification model (resistant/sensitive)
 # Define which species is training and which is orthologue
-model_species = 'SC'       # can be 'CN' or 'SC'
+model_species = 'CN'       # can be 'CN' or 'SC'
 orthologue_species = {'CN': 'SC', 'SC': 'CN'}[model_species.upper()]
 
 # Load and clean the FCY1 mutation feature dataset
@@ -648,67 +648,67 @@ data.to_csv(f"{wkdir}/FCY1_{model_species}_model_results.csv")
 
 
 #%% Analyse model result
-wt_cols = ['ddG_stability_HM','RSA','gemme','esm_score']
-wide = data.pivot_table(index='pos_alignment', columns='Species', values=wt_cols, aggfunc='first')
-cn = wide.xs('CN', level='Species', axis=1)
-sc = wide.xs('SC', level='Species', axis=1)
-cn, sc = cn.align(sc, join='inner', axis=1)
-delta_df = (cn - sc).rename(columns=lambda c: f'delta_wt_{c[0:]}')
-delta_df = delta_df.reset_index().fillna(0)
-delta_df = abs(delta_df)
-features = pd.merge(data, delta_df, on='pos_alignment')
-features = features.drop_duplicates()
-data = features.copy()
-#data = pd.read_csv(f"{wkdir}/FCY1_{model_species}_model_results.csv")
+# wt_cols = ['ddG_stability_HM','RSA','gemme','esm_score']
+# wide = data.pivot_table(index='pos_alignment', columns='Species', values=wt_cols, aggfunc='first')
+# cn = wide.xs('CN', level='Species', axis=1)
+# sc = wide.xs('SC', level='Species', axis=1)
+# cn, sc = cn.align(sc, join='inner', axis=1)
+# delta_df = (cn - sc).rename(columns=lambda c: f'delta_wt_{c[0:]}')
+# delta_df = delta_df.reset_index().fillna(0)
+# delta_df = abs(delta_df)
+# features = pd.merge(data, delta_df, on='pos_alignment')
+# features = features.drop_duplicates()
+# data = features.copy()
+data = pd.read_csv(f"{wkdir}/FCY1_{model_species}_model_results.csv")
 data = data[(data['Species']==f'{orthologue_species}')] #& (data['dataset'] == 'test')]#& (data['label'] == 'resistant')]
 
-data[f'prediction_{model_species}_model'] = data[f'prediction_{model_species}_model'].map({'classified': True, 'misclassified': False})
-data['fdr_epistasis'] = data['fdr_epistasis'].map({'yes': True, 'no': False})
+# data[f'prediction_{model_species}_model'] = data[f'prediction_{model_species}_model'].map({'classified': True, 'misclassified': False})
+# data['fdr_epistasis'] = data['fdr_epistasis'].map({'yes': True, 'no': False})
 
 
-delta_features = [
-    'delta_wt_ddG_stability_HM',
-    'delta_wt_RSA',
-    'delta_wt_gemme',
-    'delta_wt_esm_score'
-]
+# delta_features = [
+#     'delta_wt_ddG_stability_HM',
+#     'delta_wt_RSA',
+#     'delta_wt_gemme',
+#     'delta_wt_esm_score'
+# ]
 
-summary = (
-    data
-    .groupby('fdr_epistasis')[delta_features]
-    .agg(['median', 'mean', 'std', 'count'])
-)
+# summary = (
+#     data
+#     .groupby('fdr_epistasis')[delta_features]
+#     .agg(['median', 'mean', 'std', 'count'])
+# )
 
-from scipy.stats import mannwhitneyu
+# from scipy.stats import mannwhitneyu
 
-results = []
+# results = []
 
-for feat in delta_features:
-    epi = data.loc[data['fdr_epistasis'], feat].dropna()
-    non_epi = data.loc[~data['fdr_epistasis'], feat].dropna()
+# for feat in delta_features:
+#     epi = data.loc[data['fdr_epistasis'], feat].dropna()
+#     non_epi = data.loc[~data['fdr_epistasis'], feat].dropna()
 
-    stat, p = mannwhitneyu(epi, non_epi, alternative='two-sided')
+#     stat, p = mannwhitneyu(epi, non_epi, alternative='two-sided')
 
-    results.append({
-        'feature': feat,
-        'p_value': p,
-        'median_epistatic': epi.median(),
-        'median_non_epistatic': non_epi.median()
-    })
+#     results.append({
+#         'feature': feat,
+#         'p_value': p,
+#         'median_epistatic': epi.median(),
+#         'median_non_epistatic': non_epi.median()
+#     })
 
-test = pd.DataFrame(results).sort_values('p_value')
+# test = pd.DataFrame(results).sort_values('p_value')
 
 
-for feat in delta_features:
-    plt.figure(figsize=(4,4))
-    sns.violinplot(
-        data=data,
-        x='fdr_epistasis',
-        y=feat,
-        inner='box'
-    )
-    plt.title(feat)
-    plt.show()
+# for feat in delta_features:
+#     plt.figure(figsize=(4,4))
+#     sns.violinplot(
+#         data=data,
+#         x='fdr_epistasis',
+#         y=feat,
+#         inner='box'
+#     )
+#     plt.title(feat)
+#     plt.show()
 
 # Perform chi-square test
 from scipy.stats import chi2_contingency
@@ -890,9 +890,8 @@ axD.text(-0.20, 1.05, "d", transform=axD.transAxes, weight='bold')
 
 plt.tight_layout()
 plt.savefig(f"expended_fig_{model_species}_model.svg", dpi=300, bbox_inches='tight')
+plt.savefig(f"expended_fig_{model_species}_model.png", dpi=300, bbox_inches='tight')
 plt.show()
-
-
 
 
 #%% Create the overall supp figure epistasis
@@ -958,8 +957,9 @@ axC.set_ylabel("Selection coefficient")
 axC.text(-0.25, 1.05, "c", transform=axC.transAxes, weight='bold')
 
 plt.tight_layout()
-#plt.show()
 plt.savefig("supp_fig_epistasis.svg", dpi=300, bbox_inches='tight')
+plt.savefig("supp_fig_epistasis.png", dpi=300, bbox_inches='tight')
+plt.show()
 
 
 #%% Prep data to predict on orthologs
