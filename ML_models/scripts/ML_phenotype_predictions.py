@@ -70,15 +70,15 @@ mpl.RcParams.update(rc)
 
 #%% Prep data - Classification model (resistant/sensitive)
 # Define which species is training and which is orthologue
-model_species = 'SC'       # can be 'CN' or 'SC'
+model_species = 'CN'       # can be 'CN' or 'SC'
 orthologue_species = {'CN': 'SC', 'SC': 'CN'}[model_species.upper()]
 
 # Load and clean the FCY1 mutation feature dataset
 df = pd.read_csv(f"{wkdir}/features/FCY1_features.csv", index_col=0)
-df = df.dropna() # important for most ML models
+df = df.dropna(subset='label')
 
 # Keep mapping index IDs
-id_index = df[['Species', 'pos_alignment','position', 'wt_AA', 'alt_AA', 'mutation', 'phenotype']].copy()  # si 'mutation' 
+id_index = df[['Species', 'pos_alignment','position', 'wt_AA', 'alt_AA', 'mutation', 'phenotype']].copy()
 
 # Remove columns not intended as model features
 data = df.drop(columns=['position', 'wt_AA', 'alt_AA', 'chain', 'shift_CN', 'phenotype', 'mutation','ds'])
@@ -576,6 +576,7 @@ explainer = shap.Explainer(best_model.named_steps[list(best_model.named_steps)[-
 shap_values_ortho = explainer(X_ortho_scaled)
 shap.plots.beeswarm(shap_values_ortho[...,1], max_display = 4, group_remaining_features=False)
 
+
 #%% Add model results (predictions, probabilities, and confusion flags) to features dataframe 
 best_model = joblib.load(f"best_model_{model_species}.joblib")
 
@@ -645,6 +646,80 @@ ortho_df[f'confusion_matrix_{model_species}_model'] = np.select(conditions, labe
 data = pd.concat([model_df, ortho_df], axis=0).reset_index(drop=True)
 data = pd.merge(data, df)
 data.to_csv(f"{wkdir}/FCY1_{model_species}_model_results.csv")
+
+#%% SHAP plot selected mutant
+best_model = joblib.load(f"best_model_{model_species}.joblib")
+
+def get_selected_mutant_index(id_index, positions, alt_AA, species):
+    df = pd.DataFrame({
+        'position': positions,
+        'alt_AA': alt_AA,
+        'Species': species
+    })
+
+    return (
+        id_index
+        .reset_index()
+        .merge(df, on=['position', 'alt_AA', 'Species'], how='inner')
+        ['index']
+        .tolist()
+    )
+
+selected_mutant_CN_index = get_selected_mutant_index(
+    id_index,
+    positions=[17, 42, 43, 82, 95, 152],
+    alt_AA=['G', 'N', 'N', 'Y', 'D', 'P'],
+    species='CN'
+)
+
+selected_mutant_SC_index = get_selected_mutant_index(
+    id_index,
+    positions=[14, 43, 71, 96],
+    alt_AA=['F', 'S', 'L', 'A'],
+    species='SC'
+)
+
+# SHAP
+shap.initjs()
+X_ortho_scaled = pd.DataFrame(
+    best_model.named_steps['transformation'].transform(X_ortho),
+    columns=X_ortho.columns, index=X_ortho.index
+)
+explainer = shap.Explainer(best_model.named_steps[list(best_model.named_steps)[-1]])
+shap_values_all = explainer(X_ortho_scaled)
+
+if orthologue_species == 'CN':
+    selected_mutant_index = selected_mutant_CN_index
+elif orthologue_species == 'SC':
+    selected_mutant_index = selected_mutant_SC_index
+
+for idx in selected_mutant_index:
+    # Retrieve mutation details
+    wt_AA = id_index.loc[idx, 'wt_AA']
+    position = id_index.loc[idx, 'position']
+    alt_AA = id_index.loc[idx, 'alt_AA']
+    label = ortho_df.loc[idx, 'label']
+    prediction = ortho_df.loc[idx, f'prediction_{model_species}_model']
+
+    # Create the title
+    mutation_title = f"Mutation: {wt_AA}{position}{alt_AA} | {prediction}\nTrue label : {label}"
+    print(mutation_title)
+    
+    # Generate SHAP waterfall plot
+    print(idx)
+    plt.title(mutation_title)
+    row_pos = X_ortho_scaled.index.get_loc(idx)
+    
+    shap.waterfall_plot(
+        shap.Explanation(
+            values=shap_values_ortho.values[row_pos, :, 1], 
+            base_values=explainer.expected_value[1], 
+            data=X_ortho.iloc[row_pos, :],
+            feature_names=X_ortho.columns
+        )
+    )
+
+    plt.show()
 
 
 #%% Analyse model result

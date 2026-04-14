@@ -146,7 +146,7 @@ resistance_labels = pd.read_csv(f'{wkdir}/../non-gyoza_results/df/resistance_lab
 resistance_labels = resistance_labels[['pos_alignment', 'CN__pos', 'SC__pos', 'CN__wtaa', 'SC__wtaa',
        'conservation', 'alt_aa','CN__label', 'SC__label', 'CN__s', 'SC__s','ds']]
 epistasis_labels = pd.read_csv(f'{wkdir}/../non-gyoza_results/df/epistasis_labels.csv') # new classification computed by Soham with an epistatic model
-fcy1_dms = pd.merge(resistance_labels,epistasis_labels)
+fcy1_dms = pd.merge(resistance_labels,epistasis_labels, how='outer')
 fcy1_dms.rename(columns = {'position_aln':'pos_alignment','alt_aa':'alt_AA'}, inplace=True)
 
 fcy1_dms_long = pd.melt(fcy1_dms, id_vars=['pos_alignment', 'alt_AA','shift_CN','fdr_epistasis','ds'], var_name="Species", value_name='phenotype',value_vars=['SC__s','CN__s'])#['beta_SC','beta_CN']
