@@ -770,8 +770,8 @@ ax.set_xticklabels(["True Sensitive", "False Resistant", "True Resistant", "Fals
 plt.xticks(rotation=45, ha='right', rotation_mode='anchor')
 plt.xlabel("Prediction outcome")
 plt.ylabel("Selection coefficient")
-plt.savefig(f'figures/violin_s_classified_epistatic_{model_species}_model.svg', dpi=300, bbox_inches='tight')
-plt.savefig(f'figures/violin_s_classified_epistatic_{model_species}_model.png', dpi=300, bbox_inches='tight')
+plt.savefig(f'figures/violin_s_{model_species}_model.svg', dpi=300, bbox_inches='tight')
+plt.savefig(f'figures/violin_s_{model_species}_model.png', dpi=300, bbox_inches='tight')
 plt.show() 
 plt.close(fig)
 
@@ -812,7 +812,7 @@ upset_data = upset_data.rename(columns={
     f'prediction_{model_species}_model': 'Classified',
     'label' : 'Resistant'
 })
-indicators = ['Epistatic', 'Classified']#,'Resistant']
+indicators = ['Epistatic', 'Classified']
 series = from_indicators(indicators=indicators, data=upset_data)
 
 fig = plt.figure(dpi=300)
@@ -820,6 +820,27 @@ up = UpSet(series, show_counts=True)
 up.plot(fig=fig)
 plt.savefig(f'figures/upset_{model_species}_model.svg', dpi=300, bbox_inches='tight')
 plt.savefig(f'figures/upset_{model_species}_model.png', dpi=300, bbox_inches='tight')
+plt.show()
+plt.close(fig)
+
+# Upset plot
+upset_data = data[['fdr_epistasis', f'prediction_{model_species}_model','phenotype','label']].copy()
+upset_data[f'prediction_{model_species}_model'] = upset_data[f'prediction_{model_species}_model'].map({'classified': True, 'misclassified': False})
+upset_data['fdr_epistasis'] = upset_data['fdr_epistasis'].map({'yes': True, 'no': False})
+upset_data['label'] = upset_data['label'].map({'resistant': True, 'sensitive': False})
+upset_data = upset_data.rename(columns={
+    'fdr_epistasis': 'Epistatic',
+    f'prediction_{model_species}_model': 'Classified',
+    'label' : 'Resistant'
+})
+indicators = ['Epistatic', 'Classified','Resistant']
+series = from_indicators(indicators=indicators, data=upset_data)
+
+fig = plt.figure(dpi=300)
+up = UpSet(series, show_counts=True)
+up.plot(fig=fig)
+plt.savefig(f'figures/upset_res_{model_species}_model.svg', dpi=300, bbox_inches='tight')
+plt.savefig(f'figures/upset_res_{model_species}_model.png', dpi=300, bbox_inches='tight')
 plt.show()
 plt.close(fig)
 
@@ -994,14 +1015,17 @@ sns.stripplot(
     size = 3,
     order=["TS", "FR", "TR", "FS"]
 )
-axC.axhline(y=0.555, linewidth=0.5, linestyle = '--', color='black')
+if orthologue_species == 'CN':
+    axC.axhline(y=0.555, linewidth=0.5, linestyle = '--', color='black')
+elif orthologue_species == 'SC':
+    axC.axhline(y=0.724, linewidth=0.5, linestyle = '--', color='black')
 axC.set_xlabel("Prediction outcome")
 axC.set_ylabel("Selection coefficient")
 axC.text(-0.25, 1.05, "c", transform=axC.transAxes, weight='bold')
 
 plt.tight_layout()
-plt.savefig("supp_fig_epistasis.svg", dpi=300, bbox_inches='tight')
-plt.savefig("supp_fig_epistasis.png", dpi=300, bbox_inches='tight')
+plt.savefig(f"supp_fig_epistasis_ortho_sp_{model_species}_model.svg", dpi=300, bbox_inches='tight')
+plt.savefig(f"supp_fig_epistasis_ortho_sp_{model_species}_model.png", dpi=300, bbox_inches='tight')
 plt.show()
 
 
