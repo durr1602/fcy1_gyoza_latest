@@ -11,11 +11,11 @@ import joblib
 import pandas as pd
 import numpy as np
 
-wkdir = "/home/alicia-pageau/Documents/antifungal_project/comparative_dms_fcy1/github/fcy1_gyoza_latest/ML_models/"
+wkdir = "/home/alicia-pageau/Documents/antifungal_project/comparative_dms_fcy1/github/fcy1_gyoza_latest/ML_models/scripts/"
 os.chdir(wkdir)
 # %% Prep data to predict on orthologs
 # Load and clean the FCY1 mutation orthologue feature dataset
-df = pd.read_csv("../features/FCY1_features_ortho.csv", index_col=0)
+df = pd.read_csv("../features/ortho/FCY1_features_ortho.csv", index_col=0)
 df = df[df["chain"] != "B"]
 
 # Keep mapping index IDs (for final nice output)
@@ -47,31 +47,28 @@ cols_to_impute = [
 
 # Storage for species-specific X matrices
 X_ortho_list = []
+id_list = []
 species_labels = []
 
 # Loop through each orthologous species
 for sp in species_list:
     df_sp = data[data["Species"] == sp].copy()
+    id_sp = id_index[id_index["Species"] == sp].copy()
 
     # Drop non-feature columns but keep pos_alignment for merging
     df_sp = df_sp.drop(columns=["Species", "pos_alignment"])
 
     # Impute NaNs with per-column means
     df_sp[cols_to_impute] = df_sp[cols_to_impute].fillna(df_sp[cols_to_impute].mean())
-
-    # Save features
+    
+    # Save features and species identity
     X_ortho_list.append(df_sp)
-
-    # Keep species identity for final result
+    id_list.append(id_sp)
     species_labels.extend([sp] * len(df_sp))
 
-# Concatenate feature matrices into final X_ortho
+# Concatenate feature matrices into final X_ortho in the same order
 X_ortho = pd.concat(X_ortho_list, axis=0).reset_index(drop=True)
-
-# Re-align id_index to the order of X_ortho
-id_index_sorted = id_index[id_index["Species"].isin(species_list)].reset_index(
-    drop=True
-)
+id_index_sorted = pd.concat(id_list, axis=0).reset_index(drop=True)
 
 # Separate X_ortho into two groups
 mask_Cgattii = pd.Series(species_labels) == "Cryptococcus gattii"
@@ -86,8 +83,8 @@ id_CG = id_index_sorted[mask_Cgattii].reset_index(drop=True)
 id_other = id_index_sorted[~mask_Cgattii].reset_index(drop=True)
 
 # Load trained model
-SC_model = joblib.load("best_model_SC.joblib")
-CN_model = joblib.load("best_model_CN.joblib")
+SC_model = joblib.load("../best_model_SC.joblib")
+CN_model = joblib.load("../best_model_CN.joblib")
 
 # Predictions
 pred_other = SC_model.predict(X_ortho_other)
@@ -125,3 +122,20 @@ df_CG = pd.DataFrame(
 pred_df = pd.concat([df_other, df_CG], axis=0).reset_index(drop=True)
 pred_df["Prediction"] = pred_df["Prediction"].map({1: "resistant", 0: "sensitive"})
 pred_df.to_csv("../Table_X_Orthologs_predictions.csv")
+
+#%% Compare result with fungAMR
+fungAMR = pd.read_csv("../FungAMR_070425.csv", index_col=0)
+fungAMR = fungAMR[['species', 'gene or protein name', 'drug', 
+                   'mutation', 'confidence score', 'ortho_homolog', 
+                   'Strongest resistance evidence reported',
+                   'Strongest sensitivity evidence reported',
+                   'ref_seq_uniprot_accession']]
+fungAMR.rename(columns={'species':'Species'}, inplace=True)
+fungAMR_FCY1 = fungAMR[fungAMR['ortho_homolog']=='Fcy1']
+fungAMR_FCY1.loc[fungAMR_FCY1['Species']=='Clavispora lusitaniae','Species'] = 'Candida lusitaniae'
+
+pred_x_fungAMR = pd.merge(pred_df, fungAMR_FCY1)
+
+
+
+

@@ -21,7 +21,7 @@ from upsetplot import from_indicators, UpSet
 from scipy.stats import randint, uniform
 import matplotlib.gridspec as gridspec
 
-wkdir = "/home/alicia-pageau/Documents/antifungal_project/comparative_dms_fcy1/github/fcy1_gyoza_latest/ML_models/"
+wkdir = "/home/alicia-pageau/Documents/antifungal_project/comparative_dms_fcy1/github/fcy1_gyoza_latest/ML_models/scripts"
 os.chdir(wkdir)
 
 seed = 42
@@ -603,7 +603,7 @@ plot_heatmap(
 
 
 # %% Best model performance analysis
-best_model = joblib.load(f"best_model_{model_species}.joblib")
+best_model = joblib.load(f"../best_model_{model_species}.joblib")
 
 custom_green = LinearSegmentedColormap.from_list("custom_green", ["#F7F7F7", "#1B7837"])
 custom_purple = LinearSegmentedColormap.from_list(
@@ -825,7 +825,7 @@ shap.plots.beeswarm(
 
 
 # %% Add model results (predictions, probabilities, and confusion flags) to features dataframe
-best_model = joblib.load(f"best_model_{model_species}.joblib")
+best_model = joblib.load(f"../best_model_{model_species}.joblib")
 
 ## Model species dataset
 model_df = model_df.copy()
@@ -924,7 +924,7 @@ data = pd.merge(data, df)
 data.to_csv(f"../FCY1_{model_species}_model_results.csv")
 
 # %% SHAP plot selected mutant
-best_model = joblib.load(f"best_model_{model_species}.joblib")
+best_model = joblib.load(f"../best_model_{model_species}.joblib")
 
 
 def get_selected_mutant_index(id_index, positions, alt_AA, species):
@@ -945,7 +945,10 @@ selected_mutant_CN_index = get_selected_mutant_index(
 )
 
 selected_mutant_SC_index = get_selected_mutant_index(
-    id_index, positions=[14, 43, 71, 96], alt_AA=["F", "S", "L", "A"], species="SC"
+    id_index, 
+    positions=[14, 43, 71, 96], 
+    alt_AA=["F", "S", "L", "A"], 
+    species="SC"
 )
 
 # SHAP
@@ -993,6 +996,34 @@ for idx in selected_mutant_index:
 
     plt.show()
 
+# Build subsets WITHOUT adding columns
+row_positions = [X_ortho_scaled.index.get_loc(idx) for idx in selected_mutant_index]
+
+shap_subset = shap_values_ortho.values[row_positions, :, 1]
+X_subset = X_ortho.iloc[row_positions, :]
+
+pred_status = ortho_df.loc[:, f"prediction_{model_species}_model"]
+
+correct_mask = (pred_status == "classified").values
+wrong_mask = (pred_status == "missclassified").values
+
+# Correct predictions
+shap.summary_plot(
+    shap_values_ortho[correct_mask],
+    X_ortho.iloc[correct_mask],
+    feature_names=X_ortho.columns,
+    max_display=4,
+    show=True
+)
+
+# Misclassified
+shap.summary_plot(
+    shap_subset[wrong_mask],
+    X_subset.iloc[wrong_mask],
+    feature_names=X_ortho.columns,
+    max_display=4,
+    show=True
+)
 
 # %% Analyse model result
 data = pd.read_csv("../FCY1_{model_species}_model_results.csv")

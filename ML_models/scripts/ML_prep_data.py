@@ -402,6 +402,7 @@ esm["position"] = esm["position"].astype(int)
 esm = esm.rename(columns={"mut_name": "mutation"})
 esm["Species"] = esm["seq_id"].str.split("|").str[0].str.replace("_", " ")
 esm.drop(columns="seq_id", inplace=True)
+esm.loc[esm['Species']=='Candida glabrata','Species'] = 'Nakaseomyces glabratus'
 
 # %% Orthologues mutateX
 foldx = pd.read_csv(
@@ -420,6 +421,8 @@ Ca_ddg["Species"] = "Candida albicans"
 
 ddg = pd.concat([An_ddg, Ca_ddg]).drop(columns="chain")
 ddg = pd.concat([foldx, ddg])
+ddg.loc[ddg['Species']=='Nakaseomyces glabrata','Species'] = 'Nakaseomyces glabratus'
+
 
 # %% Orthologues GEMME
 # alignment_dir = "../../../../features/gemme/gemme_msa_03_2026/*/"
