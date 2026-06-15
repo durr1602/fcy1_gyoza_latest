@@ -21,7 +21,7 @@ from upsetplot import from_indicators, UpSet
 from scipy.stats import randint, uniform
 import matplotlib.gridspec as gridspec
 
-wkdir = "/home/alicia-pageau/Documents/antifungal_project/comparative_dms_fcy1/github/fcy1_gyoza_latest/ML_models/scripts"
+wkdir = "/home/alicia-pageau/Documents/antifungal_project/comparative_dms_fcy1/github/fcy1_gyoza_latest/ML_models/scripts/"
 os.chdir(wkdir)
 
 seed = 42
@@ -122,8 +122,8 @@ data["label"] = data["label"].map({"resistant": 1, "sensitive": 0})
 model_df = data[data["Species"] == model_species].copy()
 ortho_df = data[data["Species"] == orthologue_species].copy()
 
-X_model = model_df.drop(columns=["label", "fdr_epistasis", "Species", "pos_alignment"])
-X_ortho = ortho_df.drop(columns=["label", "fdr_epistasis", "Species", "pos_alignment"])
+X_model = model_df.drop(columns=["label", "epistasis_label", "Species", "pos_alignment"])
+X_ortho = ortho_df.drop(columns=["label", "epistasis_label", "Species", "pos_alignment"])
 X_model = pd.get_dummies(X_model)
 X_ortho = pd.get_dummies(X_ortho)
 
@@ -1026,7 +1026,7 @@ shap.summary_plot(
 )
 
 # %% Analyse model result
-data = pd.read_csv("../FCY1_{model_species}_model_results.csv")
+data = pd.read_csv(f"../FCY1_{model_species}_model_results.csv")
 data = data[
     (data["Species"] == f"{orthologue_species}")
 ]
@@ -1035,7 +1035,7 @@ data = data[
 from scipy.stats import chi2_contingency
 
 contingency_table = pd.crosstab(
-    data[f"prediction_{model_species}_model"], data["fdr_epistasis"]
+    data[f"prediction_{model_species}_model"], data["epistasis_label"]
 )
 chi2, p, dof, expected = chi2_contingency(contingency_table)
 print(f"Chi-square statistic: {chi2}")
@@ -1111,7 +1111,7 @@ sns.stripplot(
     data=data,
     x=f"confusion_matrix_{model_species}_model",
     y="shift_CN",
-    hue="fdr_epistasis",
+    hue="epistasis_label",
     palette=["#BBBBBB", "#4477AA"],  # palette=['darkgray','red'],
     alpha=0.7,
     ax=ax,
@@ -1139,18 +1139,18 @@ plt.close(fig)
 
 # Upset plot
 upset_data = data[
-    ["fdr_epistasis", f"prediction_{model_species}_model", "phenotype", "label"]
+    ["epistasis_label", f"prediction_{model_species}_model", "phenotype", "label"]
 ].copy()
 upset_data[f"prediction_{model_species}_model"] = upset_data[
     f"prediction_{model_species}_model"
 ].map({"classified": True, "misclassified": False})
-upset_data["fdr_epistasis"] = upset_data["fdr_epistasis"].map(
+upset_data["epistasis_label"] = upset_data["epistasis_label"].map(
     {"yes": True, "no": False}
 )
 upset_data["label"] = upset_data["label"].map({"resistant": True, "sensitive": False})
 upset_data = upset_data.rename(
     columns={
-        "fdr_epistasis": "Epistatic",
+        "epistasis_label": "Epistatic",
         f"prediction_{model_species}_model": "Classified",
         "label": "Resistant",
     }
@@ -1168,18 +1168,18 @@ plt.close(fig)
 
 # Upset plot
 upset_data = data[
-    ["fdr_epistasis", f"prediction_{model_species}_model", "phenotype", "label"]
+    ["epistasis_label", f"prediction_{model_species}_model", "phenotype", "label"]
 ].copy()
 upset_data[f"prediction_{model_species}_model"] = upset_data[
     f"prediction_{model_species}_model"
 ].map({"classified": True, "misclassified": False})
-upset_data["fdr_epistasis"] = upset_data["fdr_epistasis"].map(
+upset_data["epistasis_label"] = upset_data["epistasis_label"].map(
     {"yes": True, "no": False}
 )
 upset_data["label"] = upset_data["label"].map({"resistant": True, "sensitive": False})
 upset_data = upset_data.rename(
     columns={
-        "fdr_epistasis": "Epistatic",
+        "epistasis_label": "Epistatic",
         f"prediction_{model_species}_model": "Classified",
         "label": "Resistant",
     }
@@ -1200,7 +1200,7 @@ plt.show()
 plt.close(fig)
 
 # %% Create extended figure panel ML model
-best_model = joblib.load(f"best_model_{model_species}.joblib")
+best_model = joblib.load(f"../best_model_{model_species}.joblib")
 
 custom_green = LinearSegmentedColormap.from_list("custom_green", ["#F7F7F7", "#1B7837"])
 custom_purple = LinearSegmentedColormap.from_list(

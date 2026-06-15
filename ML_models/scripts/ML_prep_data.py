@@ -223,7 +223,7 @@ fcy1_dms.rename(
 
 fcy1_dms_long = pd.melt(
     fcy1_dms,
-    id_vars=["pos_alignment", "alt_AA", "shift_CN", "fdr_epistasis", "ds"],
+    id_vars=["pos_alignment", "alt_AA", "shift_CN", "epistasis_label", "ds"],
     var_name="Species",
     value_name="phenotype",
     value_vars=["SC__s", "CN__s"],
