@@ -1,3 +1,6 @@
+[![Pixi](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/prefix-dev/pixi/main/assets/badge/v0.json)](https://pixi.sh)
+[![Ruff](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/ruff/main/assets/badge/v2.json)](https://github.com/astral-sh/ruff)
+
 # Private repo for the analysis of ScFcy1 v CnFcy1
 
 ## gyōza
@@ -6,19 +9,13 @@ The first step was to analyze the DMS dataset with [gyōza v1.2.0](https://githu
 
 Read count threshold at T0 was set at `50`, which means only variants (amino acid sequences) which had more than `50` reads in **all** T0 replicates were used to calculate an average selection coefficient across replicates.
 
-## Requirements
+## Environment
 
-The following steps need to be run in a Python 3.12 virtual environment. With `uv`:
+After cloning the repo, run the following to recreate the [`pixi`](https://pixi.prefix.dev/latest/) workspace and register the kernelspecs for Jupyter support:
 
 ```
-uv venv fcy1_env --python 3.12
-source fcy1_env/bin/activate
-uv pip install -r requirements.txt
-```
-
-Use this command line to export the kernelspecs:
-```
-python -m ipykernel install --user --name=fcy1_env
+pixi install
+pixi run setup-kernels
 ```
 
 ## Reproduce analyses
