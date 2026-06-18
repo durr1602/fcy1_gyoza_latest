@@ -20,6 +20,7 @@ from matplotlib.colors import LinearSegmentedColormap
 from upsetplot import from_indicators, UpSet
 from scipy.stats import randint, uniform
 import matplotlib.gridspec as gridspec
+from matplotlib.patches import Polygon
 
 wkdir = "/home/alicia-pageau/Documents/antifungal_project/comparative_dms_fcy1/github/fcy1_gyoza_latest/ML_models/scripts/"
 os.chdir(wkdir)
@@ -508,7 +509,7 @@ splits[["Fold", "Metric"]] = splits["split_metric"].str.extract(r"split(\d+)_tes
 splits = splits.drop(columns="split_metric")
 
 results_df_long = splits.merge(overall_pivot, on=["Model", "Metric"], how="left")
-results_df_long.to_csv(f"ML_metrics_phenotype_prediction_{model_species}_model.csv")
+results_df_long.to_csv(f"../ML_metrics_phenotype_prediction_{model_species}_model.csv")
 best_idx = np.argmax([compute_recall(model, X_ortho, y_ortho) for model in grids])
 best_model = grids[
     best_idx
@@ -518,6 +519,8 @@ joblib.dump(best_model, f"best_model_{model_species}.joblib")
 
 
 # %% Plot metrics
+results_df_long = pd.read_csv(f"../ML_metrics_phenotype_prediction_{model_species}_model.csv")
+
 def plot_box_by_metric(df, *, col_wrap=2, height=8, aspect=1.5, savepath=None):
     """
     Boxplots of CV fold scores across models, faceted by metric.
@@ -880,6 +883,8 @@ model_df[f"confusion_matrix_{model_species}_model"] = np.select(
 
 ## Orthologue dataset
 ortho_df = ortho_df.copy()
+pred_ortho = best_model.predict(X_ortho)
+proba_ortho = best_model.predict_proba(X_ortho)
 
 # Add predicted labels and probabilities
 ortho_df[f"predicted_label_{model_species}_model"] = pred_ortho
@@ -920,110 +925,14 @@ ortho_df[f"confusion_matrix_{model_species}_model"] = np.select(
 
 ## Merge model and ortho back into a single DataFrame
 data = pd.concat([model_df, ortho_df], axis=0).reset_index(drop=True)
-data = pd.merge(data, df)
+common_cols = data.columns.intersection(df.columns)
+data = (
+    pd.merge(data, df.assign(_idx=df.index), on=list(common_cols))
+      .set_index("_idx")
+      .sort_index()
+)
 data.to_csv(f"../FCY1_{model_species}_model_results.csv")
 
-# %% SHAP plot selected mutant
-best_model = joblib.load(f"../best_model_{model_species}.joblib")
-
-
-def get_selected_mutant_index(id_index, positions, alt_AA, species):
-    df = pd.DataFrame({"position": positions, "alt_AA": alt_AA, "Species": species})
-
-    return (
-        id_index.reset_index()
-        .merge(df, on=["position", "alt_AA", "Species"], how="inner")["index"]
-        .tolist()
-    )
-
-
-selected_mutant_CN_index = get_selected_mutant_index(
-    id_index,
-    positions=[17, 42, 43, 82, 95, 152],
-    alt_AA=["G", "N", "N", "Y", "D", "P"],
-    species="CN",
-)
-
-selected_mutant_SC_index = get_selected_mutant_index(
-    id_index, 
-    positions=[14, 43, 71, 96], 
-    alt_AA=["F", "S", "L", "A"], 
-    species="SC"
-)
-
-# SHAP
-shap.initjs()
-X_ortho_scaled = pd.DataFrame(
-    best_model.named_steps["transformation"].transform(X_ortho),
-    columns=X_ortho.columns,
-    index=X_ortho.index,
-)
-explainer = shap.Explainer(best_model.named_steps[list(best_model.named_steps)[-1]])
-shap_values_all = explainer(X_ortho_scaled)
-
-if orthologue_species == "CN":
-    selected_mutant_index = selected_mutant_CN_index
-elif orthologue_species == "SC":
-    selected_mutant_index = selected_mutant_SC_index
-
-for idx in selected_mutant_index:
-    # Retrieve mutation details
-    wt_AA = id_index.loc[idx, "wt_AA"]
-    position = id_index.loc[idx, "position"]
-    alt_AA = id_index.loc[idx, "alt_AA"]
-    label = ortho_df.loc[idx, "label"]
-    prediction = ortho_df.loc[idx, f"prediction_{model_species}_model"]
-
-    # Create the title
-    mutation_title = (
-        f"Mutation: {wt_AA}{position}{alt_AA} | {prediction}\nTrue label : {label}"
-    )
-    print(mutation_title)
-
-    # Generate SHAP waterfall plot
-    print(idx)
-    plt.title(mutation_title)
-    row_pos = X_ortho_scaled.index.get_loc(idx)
-
-    shap.waterfall_plot(
-        shap.Explanation(
-            values=shap_values_ortho.values[row_pos, :, 1],
-            base_values=explainer.expected_value[1],
-            data=X_ortho.iloc[row_pos, :],
-            feature_names=X_ortho.columns,
-        )
-    )
-
-    plt.show()
-
-# Build subsets WITHOUT adding columns
-row_positions = [X_ortho_scaled.index.get_loc(idx) for idx in selected_mutant_index]
-
-shap_subset = shap_values_ortho.values[row_positions, :, 1]
-X_subset = X_ortho.iloc[row_positions, :]
-
-pred_status = ortho_df.loc[:, f"prediction_{model_species}_model"]
-
-correct_mask = (pred_status == "classified").values
-wrong_mask = (pred_status == "missclassified").values
-
-# Correct predictions
-shap.summary_plot(
-    shap_values_ortho[correct_mask],
-    X_ortho.iloc[correct_mask],
-    feature_names=X_ortho.columns,
-    max_display=4,
-    show=True
-)
-
-# Misclassified
-shap.summary_plot(
-    shap_subset[wrong_mask],
-    X_subset.iloc[wrong_mask],
-    feature_names=X_ortho.columns,
-    max_display=4,
-    show=True
-)
 
 # %% Analyse model result
 data = pd.read_csv(f"../FCY1_{model_species}_model_results.csv")
@@ -1413,6 +1322,314 @@ plt.savefig(
 )
 plt.savefig(
     f"../supp_fig_epistasis_ortho_sp_{model_species}_model.png",
+    dpi=300,
+    bbox_inches="tight",
+)
+plt.show()
+
+# %% SHAP plot selected mutant
+best_model = joblib.load(f"../best_model_{model_species}.joblib")
+data = pd.read_csv(f"../FCY1_{model_species}_model_results.csv", index_col=0)
+ortho_df = data[data['Species']==f"{orthologue_species}"]
+
+def get_selected_mutant_index(id_index, positions, alt_AA, species):
+    df = pd.DataFrame({"position": positions, "alt_AA": alt_AA, "Species": species})
+
+    return ( 
+        id_index.reset_index()
+        .merge(df, on=["position", "alt_AA", "Species"], how="inner")["index"]
+        .tolist()
+    )
+
+selected_mutant_CN_index = get_selected_mutant_index(
+    id_index,
+    positions=[17, 42, 43, 82, 95, 152],
+    alt_AA=["G", "N", "N", "Y", "D", "P"],
+    species="CN",
+)
+
+selected_mutant_SC_index = get_selected_mutant_index(
+    id_index, 
+    positions=[14, 43, 71, 96], 
+    alt_AA=["F", "S", "L", "A"], 
+    species="SC"
+)
+
+
+def shap_like_waterfall(
+    base_value,
+    shap_values,
+    feature_values,
+    feature_names,
+    max_display=5,
+    title=None,
+    ax=None
+):
+    # Sort features by importance
+    idx_sorted = np.argsort(np.abs(shap_values))[::-1]
+
+    # Top features
+    top_idx = idx_sorted[:max_display]
+    rest_idx = idx_sorted[max_display:]
+
+    top_vals = shap_values[top_idx]
+    rest_val = shap_values[rest_idx].sum()
+
+    top_names = feature_names[top_idx]
+    top_feat_vals = feature_values.iloc[top_idx]
+
+    labels = [f"{v:.3g} = {n}" for v, n in zip(top_feat_vals, top_names)]
+
+    # Add "other features"
+    if len(rest_idx) > 0:
+        top_vals = np.append(top_vals, rest_val)
+        labels.append(f"{len(rest_idx)} other features")
+
+    # Reverse for SHAP-style vertical order
+    top_vals = top_vals[::-1]
+    labels = labels[::-1]
+
+    # Colors
+    pos_color = "#FF0051"
+    neg_color = "#008BFB"
+
+    # Build cumulative from base
+    starts = []
+    current = base_value
+    for val in top_vals:
+        starts.append(current)
+        current += val
+
+    final_value = current
+    
+    #### Start plotting ####
+    if ax is None:
+        fig, ax = plt.subplots(figsize=(8, 4))
+
+    # set title
+    if title is not None:
+        ax.set_title(title, pad = 15)
+    
+    # ✅ Arrow-like bar and values labels
+    bar_height = 0.8
+    for i, (val, start) in enumerate(zip(top_vals, starts)):
+        color = pos_color if val > 0 else neg_color
+    
+        y = i
+        x0 = start
+        x1 = start + val
+        width = abs(val)
+        
+        x_range = ax.get_xlim()[1] - ax.get_xlim()[0]
+        threshold = 0.06 * x_range# Threshold: when bar is "too small"
+        
+        max_head_length = 0.015
+        head_length = min(max_head_length, width)
+
+        
+        # ✅ Arrow-like bar
+        if val > 0:
+            # Arrow pointing RIGHT
+            verts = [
+                (x0, y - bar_height/2),
+                (x1 - head_length, y - bar_height/2),
+                (x1, y),
+                (x1 - head_length, y + bar_height/2),
+                (x0, y + bar_height/2)
+            ]
+        else:
+            # Arrow pointing LEFT
+            verts = [
+                (x0, y - bar_height/2),
+                (x1 + head_length, y - bar_height/2),
+                (x1, y),
+                (x1 + head_length, y + bar_height/2),
+                (x0, y + bar_height/2)
+            ]
+    
+        poly = Polygon(verts, closed=True, facecolor=color, edgecolor="none")
+        ax.add_patch(poly)
+        
+        # ✅ Value label
+        sign = "+" if val > 0 else "-"
+        label = f"{sign} {abs(val):.2f}"
+
+        if width > threshold:
+            # ✅ label INSIDE
+            ax.text(
+                (x0 + x1) / 2,
+                y,
+                label,
+                ha="center",
+                va="center",
+                color="white",
+                #fontsize=10
+            )
+        else:
+            # ✅ label OUTSIDE (same color as bar)
+            offset = 0.015 * x_range
+    
+            if val > 0:
+                xpos = x1 + offset
+                ha = "left"
+            else:
+                xpos = x1 - offset
+                ha = "right"
+    
+            ax.text(
+                xpos,
+                y,
+                label,
+                ha=ha,
+                va="center",
+                color=color,
+                #fontsize=10
+            )
+    
+    # Horizontal dashed line
+    for y in range(len(top_vals)):
+        ax.hlines(
+            y,
+            *ax.get_xlim(),
+            colors="gray",
+            linestyles=(0, (1, 3)),
+            linewidth=0.8,
+            alpha=0.4,
+            zorder=0
+        )
+    
+    # Final value dotted line
+    ax.axvline(final_value, color="gray", linestyle="dashed", linewidth=1)
+    ax.text(
+        final_value,
+        ax.get_ylim()[1] - 0.1,
+        r"$f(x)$" + f" = {final_value:.2f}",
+        ha="center"#, fontsize=10
+    )
+    
+    # Base value label
+    ax.set_xlabel(f"$E[f(X)]$ = {base_value:.1f}")#, fontsize=10)
+    
+    # Axis formatting
+    ax.set_yticks(range(len(labels)))
+    ax.set_yticklabels(labels)
+    ax.spines["top"].set_visible(False)
+    ax.spines["right"].set_visible(False)
+    ax.spines["left"].set_visible(False)
+    ax.set_ylim(-0.5, len(top_vals) - 0.5)
+    ax.set_xlim(0,1)
+    ax.set_xticks(np.arange(0, 1.01, 0.1))
+    #ax.tick_params(axis='both', labelsize=10)
+
+    return ax
+
+# SHAP
+shap.initjs()
+X_ortho_scaled = pd.DataFrame(
+    best_model.named_steps["transformation"].transform(X_ortho),
+    columns=X_ortho.columns,
+    index=X_ortho.index,
+)
+X_ortho_scaled.rename(
+    columns={"ddG_stability_HM": "ddG", "esm_score": "ESM", "gemme": "GEMME"},
+    inplace=True,
+)
+explainer = shap.Explainer(best_model.named_steps[list(best_model.named_steps)[-1]])
+shap_values_ortho = explainer(X_ortho_scaled)
+
+
+if orthologue_species == "CN":
+    selected_mutant_index = selected_mutant_CN_index
+elif orthologue_species == "SC":
+    selected_mutant_index = selected_mutant_SC_index
+
+for idx in selected_mutant_index:
+    # Retrieve mutation details
+    wt_AA = id_index.loc[idx, "wt_AA"]
+    position = id_index.loc[idx, "position"]
+    alt_AA = id_index.loc[idx, "alt_AA"]
+    label = ortho_df.loc[idx, "label"]
+    prediction = ortho_df.loc[idx, f"prediction_{model_species}_model"]
+
+    # Create the title
+    mutation_title = (
+        f"Mutation: {wt_AA}{position}{alt_AA} | {prediction}\nTrue label : {label}"
+    )
+
+    # Generate SHAP waterfall plot
+    row_pos = X_ortho_scaled.index.get_loc(idx)
+
+    # shap.waterfall_plot(
+    #     shap.Explanation(
+    #         values=shap_values_ortho.values[row_pos, :, 1],
+    #         base_values=explainer.expected_value[1],
+    #         data=X_ortho.iloc[row_pos, :],
+    #         feature_names=X_ortho.columns,
+    #     ), max_display=5
+    # )
+    
+    shap_like_waterfall(
+        base_value=explainer.expected_value[1],
+        shap_values=shap_values_ortho.values[row_pos, :, 1],
+        feature_values=X_ortho.iloc[row_pos, :],
+        feature_names=X_ortho_scaled.columns,
+        max_display=4,
+        title=mutation_title
+    )
+    plt.show()
+
+# ---------------------------------------------
+# Create supp figure panel shap waterfall plot
+# ---------------------------------------------
+selected_ids = [selected_mutant_index[2], selected_mutant_index[5]]
+fig, axes = plt.subplots(2, 1, figsize=(7, 5), dpi=300)
+for ax, idx, panel_label in zip(axes, selected_ids, ["a","b"]):
+
+    wt_AA = id_index.loc[idx, "wt_AA"]
+    position = id_index.loc[idx, "position"]
+    alt_AA = id_index.loc[idx, "alt_AA"]
+    label = ortho_df.loc[idx, "label"]
+    prediction = ortho_df.loc[idx, f"prediction_{model_species}_model"]
+
+    mutation_title = (
+        f"Mutation: {wt_AA}{position}{alt_AA} | {prediction}\nTrue label: {label}"
+    )
+
+    row_pos = X_ortho_scaled.index.get_loc(idx)
+
+    shap_like_waterfall(
+        base_value=explainer.expected_value[1],
+        shap_values=shap_values_ortho.values[row_pos, :, 1],
+        feature_values=X_ortho.iloc[row_pos, :],
+        feature_names=X_ortho_scaled.columns,
+        max_display=4,
+        title=None,
+        ax=ax
+    )
+    ax.text(-0.2, 1, panel_label, transform=ax.transAxes, weight="bold")
+    
+    ticks = ax.get_xticks()
+    labels = []
+    for t in ticks:
+        if np.isclose(t, 0.0):
+            labels.append("Sensitive")
+        elif np.isclose(t, 1.0):
+            labels.append("Resistant")
+        else:
+            labels.append(f"{t:.1f}")
+    ax.set_xticklabels(labels)
+    
+axes[0].tick_params(axis='x', which='both', bottom=False, top=False, labelbottom=False)
+axes[0].spines['bottom'].set_visible(False)
+axes[0].set_xlabel("")
+plt.tight_layout()
+plt.savefig(
+    "../supp_fig_shap_waterfall.svg",
+    dpi=300,
+    bbox_inches="tight",
+)
+plt.savefig(
+    "../supp_fig_shap_waterfall.png",
     dpi=300,
     bbox_inches="tight",
 )
