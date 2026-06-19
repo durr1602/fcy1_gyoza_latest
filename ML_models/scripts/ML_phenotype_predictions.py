@@ -21,6 +21,8 @@ from upsetplot import from_indicators, UpSet
 from scipy.stats import randint, uniform
 import matplotlib.gridspec as gridspec
 from matplotlib.patches import Polygon
+from scipy.stats import kruskal
+import scikit_posthocs as sp
 
 wkdir = "/home/alicia-pageau/Documents/antifungal_project/comparative_dms_fcy1/github/fcy1_gyoza_latest/ML_models/scripts/"
 os.chdir(wkdir)
@@ -934,7 +936,7 @@ data = (
 data.to_csv(f"../FCY1_{model_species}_model_results.csv")
 
 
-# %% Analyse model result
+# %% Analyse model result vs epistasis
 data = pd.read_csv(f"../FCY1_{model_species}_model_results.csv")
 data = data[
     (data["Species"] == f"{orthologue_species}")
@@ -947,6 +949,7 @@ contingency_table = pd.crosstab(
     data[f"prediction_{model_species}_model"], data["epistasis_label"]
 )
 chi2, p, dof, expected = chi2_contingency(contingency_table)
+print(contingency_table)
 print(f"Chi-square statistic: {chi2}")
 print(f"P-value: {p}")
 
@@ -971,28 +974,69 @@ plt.savefig(
 plt.close(fig)
 
 # Violin plot selection coeff
+# Check stat diff between groups
+groups = [
+    data.loc[
+        data[f"confusion_matrix_{model_species}_model"] == g,
+        "phenotype",
+    ].dropna()
+    for g in ["TS", "FR", "TR", "FS"]
+]
+
+H, p = kruskal(*groups)
+
+print(f"Kruskal-Wallis H={H:.2f}, p={p:.2e}")
+
+
+posthoc = sp.posthoc_dunn(
+    data,
+    val_col="phenotype",
+    group_col=f"confusion_matrix_{model_species}_model",
+    p_adjust="holm",
+)
+
+print(posthoc)
+
 fig, ax = plt.subplots(1, 1, figsize=(3, 3), dpi=300)
+
 sns.violinplot(
     data=data,
     x=f"confusion_matrix_{model_species}_model",
     y="phenotype",
     palette=["darkgray", "red"],
-    alpha=0.5,
+    alpha=0.7,
+    cut=0,
     ax=ax,
     order=["TS", "FR", "TR", "FS"],
 )
 
-sns.stripplot(
+sns.boxplot(
     data=data,
     x=f"confusion_matrix_{model_species}_model",
     y="phenotype",
-    palette=["darkgray", "red"],
-    alpha=0.7,
+    width=0.2,
+    showcaps=True,
+    boxprops={"facecolor": "white"},
+    showfliers=False,
     ax=ax,
-    edgecolor="gray",
-    linewidth=0.5,
     order=["TS", "FR", "TR", "FS"],
 )
+
+letters = {
+    "TS": "a",
+    "FR": "b",
+    "TR": "c",
+    "FS": "d",
+}
+
+for i, group in enumerate(["TS", "FR", "TR", "FS"]):
+    ymax = data.loc[
+        data[f"confusion_matrix_{model_species}_model"] == group,
+        "phenotype",
+    ].max()
+
+    ax.text(i, ymax + 0.025, letters[group], ha='center')
+    
 ax.axhline(y=0.55, linewidth=0.5, linestyle="--", color="black")
 ax.set_xticklabels(
     ["True Sensitive", "False Resistant", "True Resistant", "False Sensitive"]
@@ -1021,7 +1065,7 @@ sns.stripplot(
     x=f"confusion_matrix_{model_species}_model",
     y="shift_CN",
     hue="epistasis_label",
-    palette=["#BBBBBB", "#4477AA"],  # palette=['darkgray','red'],
+    palette=["#BBBBBB", "#4477AA"],
     alpha=0.7,
     ax=ax,
     edgecolor="gray",
@@ -1052,7 +1096,7 @@ upset_data = data[
 ].copy()
 upset_data[f"prediction_{model_species}_model"] = upset_data[
     f"prediction_{model_species}_model"
-].map({"classified": True, "misclassified": False})
+].map({"classified": True, "missclassified": False})
 upset_data["epistasis_label"] = upset_data["epistasis_label"].map(
     {"yes": True, "no": False}
 )
@@ -1064,46 +1108,19 @@ upset_data = upset_data.rename(
         "label": "Resistant",
     }
 )
-indicators = ["Epistatic", "Classified"]
-series = from_indicators(indicators=indicators, data=upset_data)
+upset_data = upset_data.dropna(subset=["Epistatic", "Classified"])
 
-fig = plt.figure(dpi=300)
-up = UpSet(series, show_counts=True)
-up.plot(fig=fig)
-plt.savefig(f"../figures/upset_{model_species}_model.svg", dpi=300, bbox_inches="tight")
-plt.savefig(f"../figures/upset_{model_species}_model.png", dpi=300, bbox_inches="tight")
-plt.show()
-plt.close(fig)
-
-# Upset plot
-upset_data = data[
-    ["epistasis_label", f"prediction_{model_species}_model", "phenotype", "label"]
-].copy()
-upset_data[f"prediction_{model_species}_model"] = upset_data[
-    f"prediction_{model_species}_model"
-].map({"classified": True, "misclassified": False})
-upset_data["epistasis_label"] = upset_data["epistasis_label"].map(
-    {"yes": True, "no": False}
-)
-upset_data["label"] = upset_data["label"].map({"resistant": True, "sensitive": False})
-upset_data = upset_data.rename(
-    columns={
-        "epistasis_label": "Epistatic",
-        f"prediction_{model_species}_model": "Classified",
-        "label": "Resistant",
-    }
-)
-indicators = ["Epistatic", "Classified", "Resistant"]
+indicators = ["Epistatic", "Classified"]#, "Resistant"]
 series = from_indicators(indicators=indicators, data=upset_data)
 
 fig = plt.figure(dpi=300)
 up = UpSet(series, show_counts=True)
 up.plot(fig=fig)
 plt.savefig(
-    f"../figures/upset_res_{model_species}_model.svg", dpi=300, bbox_inches="tight"
+    f"../figures/upset_{model_species}_model.svg", dpi=300, bbox_inches="tight"
 )
 plt.savefig(
-    f"../figures/upset_res_{model_species}_model.png", dpi=300, bbox_inches="tight"
+    f"../figures/upset_{model_species}_model.png", dpi=300, bbox_inches="tight"
 )
 plt.show()
 plt.close(fig)
@@ -1291,21 +1308,37 @@ sns.violinplot(
     palette=["darkgray", "red"],
     alpha=0.5,
     linewidth=0.5,
+    cut = 0,
     ax=axC,
     order=["TS", "FR", "TR", "FS"],
 )
-sns.stripplot(
+sns.boxplot(
     data=data,
     x=f"confusion_matrix_{model_species}_model",
     y="phenotype",
-    palette=["darkgray", "red"],
-    alpha=0.7,
-    ax=axC,
-    edgecolor="gray",
-    linewidth=0.5,
-    size=3,
+    width=0.2,
+    showcaps=True,
+    boxprops={"facecolor": "white"},
+    showfliers=False,
+    ax=ax,
     order=["TS", "FR", "TR", "FS"],
 )
+
+letters = {
+    "TS": "a",
+    "FR": "b",
+    "TR": "c",
+    "FS": "d",
+}
+
+for i, group in enumerate(["TS", "FR", "TR", "FS"]):
+    ymax = data.loc[
+        data[f"confusion_matrix_{model_species}_model"] == group,
+        "phenotype",
+    ].max()
+
+    axC.text(i, ymax + 0.025, letters[group], ha='center')
+    
 if orthologue_species == "CN":
     axC.axhline(y=0.555, linewidth=0.5, linestyle="--", color="black")
 elif orthologue_species == "SC":
