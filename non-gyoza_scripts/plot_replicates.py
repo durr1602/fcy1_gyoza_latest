@@ -5,7 +5,6 @@ This script is adapted from gyoza v1.2.0 scripts.plot_scores.py
 
 import os
 import pandas as pd
-import numpy as np
 from scipy import stats
 import seaborn as sns
 import matplotlib.pyplot as plt
@@ -93,20 +92,20 @@ def plot_replicate_scatter(df, spearman_df, outpath):
     color_map = dict(zip(["T1", "T2", "T3"], sns.color_palette("mako", 3)))
 
     for ax, attr in zip(g.axes.flat, g.col_names):
-
         sub = spearman_df[spearman_df["Sample attributes"] == attr]
 
         for j, (_, row) in enumerate(sub.iterrows()):
             ax.text(
                 0.05,
                 0.90 - 0.1 * j,  # vertical offset
-                f'{row["Compared timepoints"]}: ρ={row["rho"]:.2f}',
+                f"{row['Compared timepoints']}: ρ={row['rho']:.2f}",
                 color=color_map[row["Compared timepoints"]],
                 transform=ax.transAxes,
                 ha="left",
             )
 
     g.set_titles(col_template="{col_name}")
+    g.set_axis_labels("Selection coefficient (r1)", "Selection coefficient (r2)")
     plt.savefig(outpath, format="svg", dpi=300)
     plt.savefig(f"{outpath.split('.svg')[0]}.png", format="png", dpi=300)
     return

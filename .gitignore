@@ -10,5 +10,6 @@ results/*
 results/df/*
 !results/df/all_scores*
 !results/df/avg_scores*
+!results/df/agg_aa/
 profiles
 logs
