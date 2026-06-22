@@ -5,20 +5,24 @@ Created on Mon May 19 16:14:16 2025
 
 @author: alicia
 """
+
 from Bio.PDB import PDBParser
 import numpy as np
 import pandas as pd
 import os
 
-wkdir = '/home/alicia-pageau/Documents/antifungal_project/comparative_dms_fcy1/'
+wkdir = "/home/alicia-pageau/Documents/antifungal_project/comparative_dms_fcy1/"
 os.chdir(wkdir)
 
-alignment = pd.read_csv(f'{wkdir}alignment_FCY1_ortho.csv',index_col=0).rename(columns = {'wt_aa':'wt_AA', 'aa_pos':'position'})
+alignment = pd.read_csv(f"{wkdir}alignment_FCY1_ortho.csv", index_col=0).rename(
+    columns={"wt_aa": "wt_AA", "aa_pos": "position"}
+)
 
 alignment_position_dict = {
-    (row['Species'], row['position']): row['pos_alignment']
+    (row["Species"], row["position"]): row["pos_alignment"]
     for _, row in alignment.iterrows()
 }
+
 
 def get_ca_atoms(structure, species):
     ca_atoms = []
@@ -26,13 +30,16 @@ def get_ca_atoms(structure, species):
     for model in structure:
         for chain in model:
             for residue in chain:
-                if 'CA' in residue:
+                if "CA" in residue:
                     chain_id = chain.id
                     res_id = residue.id[1]
-                    aln_pos = alignment_position_dict[(species, res_id)] # position in matrix are already alignment position
+                    aln_pos = alignment_position_dict[
+                        (species, res_id)
+                    ]  # position in matrix are already alignment position
                     labels.append(f"{chain_id}{aln_pos}")
-                    ca_atoms.append(residue['CA'].coord)
+                    ca_atoms.append(residue["CA"].coord)
     return labels, ca_atoms
+
 
 def compute_contact_matrix_dist(labels, coords, cutoff=8.0):
     n = len(coords)
@@ -45,6 +52,7 @@ def compute_contact_matrix_dist(labels, coords, cutoff=8.0):
             matrix[i, j] = dist
     df = pd.DataFrame(matrix, index=labels, columns=labels)
     return df
+
 
 def compute_contact_matrix_threshold(labels, coords, cutoff=8.0):
     n = len(coords)
@@ -59,9 +67,10 @@ def compute_contact_matrix_threshold(labels, coords, cutoff=8.0):
     df = pd.DataFrame(matrix, index=labels, columns=labels)
     return df
 
+
 def compute_conserved_contacts(query_contact, ref_contact, species_code):
     """
-    Compute per-residue conserved contact proportions between a query species 
+    Compute per-residue conserved contact proportions between a query species
     and a reference species (e.g., SC).
 
     Parameters
@@ -82,7 +91,7 @@ def compute_conserved_contacts(query_contact, ref_contact, species_code):
     # --- 1. ensure matching residues ---
     common_index = query_contact.index.intersection(ref_contact.index)
     query_contact = query_contact.loc[common_index, common_index]
-    ref_contact   = ref_contact.loc[common_index, common_index]
+    ref_contact = ref_contact.loc[common_index, common_index]
     assert query_contact.index.equals(ref_contact.index)
 
     # --- 2. compute conserved contact proportion per residue ---
@@ -98,49 +107,58 @@ def compute_conserved_contacts(query_contact, ref_contact, species_code):
 
     # --- 3. format output ---
     df = pd.DataFrame.from_dict(
-        conserved,
-        orient='index',
-        columns=['proportion_contact_conserved']
+        conserved, orient="index", columns=["proportion_contact_conserved"]
     ).reset_index()
 
-    df[['chain', 'pos_alignment']] = df['index'].str.extract(r'^([A-Z])(.+)$')
-    df.drop(columns='index', inplace=True)
-    df['Species'] = species_code
+    df[["chain", "pos_alignment"]] = df["index"].str.extract(r"^([A-Z])(.+)$")
+    df.drop(columns="index", inplace=True)
+    df["Species"] = species_code
 
     return df
+
 
 ## Compute contact matrix
 # CN
 parser = PDBParser(QUIET=True)
-structure = parser.get_structure("protein", f"{wkdir}mutatex/pdb/FCY1Cn_homodimer_formated_v2.pdb")
+structure = parser.get_structure(
+    "protein", f"{wkdir}mutatex/pdb/FCY1Cn_homodimer_formated_v2.pdb"
+)
 labels, coords = get_ca_atoms(structure, "Cryptococcus neoformans")
 CN_contact_dist = compute_contact_matrix_dist(labels, coords)
 CN_contact = compute_contact_matrix_threshold(labels, coords)
 
 # SC
 parser = PDBParser(QUIET=True)
-structure = parser.get_structure("protein", f"{wkdir}mutatex/pdb/FCY1Sc_closed_dimer_format.pdb")
+structure = parser.get_structure(
+    "protein", f"{wkdir}mutatex/pdb/FCY1Sc_closed_dimer_format.pdb"
+)
 labels, coords = get_ca_atoms(structure, "Saccharomyces cerevisiae")
 SC_contact_dist = compute_contact_matrix_dist(labels, coords)
 SC_contact = compute_contact_matrix_threshold(labels, coords)
 
 # Aspergillus niger
 parser = PDBParser(QUIET=True)
-structure = parser.get_structure("protein", f"{wkdir}mutatex/pdb/FCY1An_homodimer_formated.pdb")
+structure = parser.get_structure(
+    "protein", f"{wkdir}mutatex/pdb/FCY1An_homodimer_formated.pdb"
+)
 labels, coords = get_ca_atoms(structure, "Aspergillus niger")
 Aniger_contact_dist = compute_contact_matrix_dist(labels, coords)
 Aniger_contact = compute_contact_matrix_threshold(labels, coords)
 
 # Candida albicans
 parser = PDBParser(QUIET=True)
-structure = parser.get_structure("protein", f"{wkdir}mutatex/pdb/FCY1Ca_homodimer_formated.pdb")
+structure = parser.get_structure(
+    "protein", f"{wkdir}mutatex/pdb/FCY1Ca_homodimer_formated.pdb"
+)
 labels, coords = get_ca_atoms(structure, "Candida albicans")
 Calbicans_contact_dist = compute_contact_matrix_dist(labels, coords)
 Calbicans_contact = compute_contact_matrix_threshold(labels, coords)
 
 # Candida glabrata
 parser = PDBParser(QUIET=True)
-structure = parser.get_structure("protein", f"{wkdir}mutatex/pdb/FCY1Cg_monomer_formated.pdb")
+structure = parser.get_structure(
+    "protein", f"{wkdir}mutatex/pdb/FCY1Cg_monomer_formated.pdb"
+)
 labels, coords = get_ca_atoms(structure, "Nakaseomyces glabratus")
 Cglabrata_contact_dist = compute_contact_matrix_dist(labels, coords)
 Cglabrata_contact = compute_contact_matrix_threshold(labels, coords)
@@ -179,26 +197,43 @@ contact_diff = CN_contact_dist - SC_contact_dist
 contact_diff = (contact_diff > 5).astype(int) | (contact_diff < -5).astype(int)
 
 ## Compute conserved contact proportion per residue - SC vs Ortho
-conserved_contact_CN = compute_conserved_contacts(CN_contact, SC_contact, 'CN')
-#conserved_contact_CN.to_csv(f"{wkdir}features/conserved_contact.csv")
+conserved_contact_CN = compute_conserved_contacts(CN_contact, SC_contact, "CN")
+# conserved_contact_CN.to_csv(f"{wkdir}features/conserved_contact.csv")
 
-conserved_contact_Aniger = compute_conserved_contacts(Aniger_contact, SC_contact, 'Aspergillus niger')
-conserved_contact_Calbicans = compute_conserved_contacts(Calbicans_contact, SC_contact, 'Candida albicans')
-conserved_contact_Cglabrata = compute_conserved_contacts(Cglabrata_contact, SC_contact, 'Nakaseomyces glabratus')
-conserved_contact_Cauris = compute_conserved_contacts(Cauris_contact, SC_contact, 'Candida auris')
-conserved_contact_Cdubliniensis = compute_conserved_contacts(Cdubliniensis_contact, SC_contact, 'Candida dubliniensis')
-conserved_contact_Clusitaniae = compute_conserved_contacts(Clusitaniae_contact, SC_contact, 'Candida lusitaniae')
-conserved_contact_Cgattii = compute_conserved_contacts(Cgattii_contact, SC_contact, 'Cryptococcus gattii')
+conserved_contact_Aniger = compute_conserved_contacts(
+    Aniger_contact, SC_contact, "Aspergillus niger"
+)
+conserved_contact_Calbicans = compute_conserved_contacts(
+    Calbicans_contact, SC_contact, "Candida albicans"
+)
+conserved_contact_Cglabrata = compute_conserved_contacts(
+    Cglabrata_contact, SC_contact, "Nakaseomyces glabratus"
+)
+conserved_contact_Cauris = compute_conserved_contacts(
+    Cauris_contact, SC_contact, "Candida auris"
+)
+conserved_contact_Cdubliniensis = compute_conserved_contacts(
+    Cdubliniensis_contact, SC_contact, "Candida dubliniensis"
+)
+conserved_contact_Clusitaniae = compute_conserved_contacts(
+    Clusitaniae_contact, SC_contact, "Candida lusitaniae"
+)
+conserved_contact_Cgattii = compute_conserved_contacts(
+    Cgattii_contact, SC_contact, "Cryptococcus gattii"
+)
 
 
 # Merging
-conserved_contact = pd.concat([conserved_contact_Aniger,conserved_contact_Calbicans,
-                               conserved_contact_Cglabrata,conserved_contact_Cauris,
-                               conserved_contact_Cdubliniensis,conserved_contact_Clusitaniae,
-                               conserved_contact_Cgattii])
-conserved_contact['pos_alignment'] = conserved_contact['pos_alignment'].astype(int)
-#conserved_contact.to_csv(f"{wkdir}features/conserved_contact_ortho.csv")
-
-
-
-
+conserved_contact = pd.concat(
+    [
+        conserved_contact_Aniger,
+        conserved_contact_Calbicans,
+        conserved_contact_Cglabrata,
+        conserved_contact_Cauris,
+        conserved_contact_Cdubliniensis,
+        conserved_contact_Clusitaniae,
+        conserved_contact_Cgattii,
+    ]
+)
+conserved_contact["pos_alignment"] = conserved_contact["pos_alignment"].astype(int)
+# conserved_contact.to_csv(f"{wkdir}features/conserved_contact_ortho.csv")

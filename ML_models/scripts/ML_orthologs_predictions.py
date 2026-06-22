@@ -60,7 +60,7 @@ for sp in species_list:
 
     # Impute NaNs with per-column means
     df_sp[cols_to_impute] = df_sp[cols_to_impute].fillna(df_sp[cols_to_impute].mean())
-    
+
     # Save features and species identity
     X_ortho_list.append(df_sp)
     id_list.append(id_sp)
@@ -123,19 +123,25 @@ pred_df = pd.concat([df_other, df_CG], axis=0).reset_index(drop=True)
 pred_df["Prediction"] = pred_df["Prediction"].map({1: "resistant", 0: "sensitive"})
 pred_df.to_csv("../Table_X_Orthologs_predictions.csv")
 
-#%% Compare result with fungAMR
+# %% Compare result with fungAMR
 fungAMR = pd.read_csv("../FungAMR_070425.csv", index_col=0)
-fungAMR = fungAMR[['species', 'gene or protein name', 'drug', 
-                   'mutation', 'confidence score', 'ortho_homolog', 
-                   'Strongest resistance evidence reported',
-                   'Strongest sensitivity evidence reported',
-                   'ref_seq_uniprot_accession']]
-fungAMR.rename(columns={'species':'Species'}, inplace=True)
-fungAMR_FCY1 = fungAMR[fungAMR['ortho_homolog']=='Fcy1']
-fungAMR_FCY1.loc[fungAMR_FCY1['Species']=='Clavispora lusitaniae','Species'] = 'Candida lusitaniae'
+fungAMR = fungAMR[
+    [
+        "species",
+        "gene or protein name",
+        "drug",
+        "mutation",
+        "confidence score",
+        "ortho_homolog",
+        "Strongest resistance evidence reported",
+        "Strongest sensitivity evidence reported",
+        "ref_seq_uniprot_accession",
+    ]
+]
+fungAMR.rename(columns={"species": "Species"}, inplace=True)
+fungAMR_FCY1 = fungAMR[fungAMR["ortho_homolog"] == "Fcy1"]
+fungAMR_FCY1.loc[fungAMR_FCY1["Species"] == "Clavispora lusitaniae", "Species"] = (
+    "Candida lusitaniae"
+)
 
 pred_x_fungAMR = pd.merge(pred_df, fungAMR_FCY1)
-
-
-
-

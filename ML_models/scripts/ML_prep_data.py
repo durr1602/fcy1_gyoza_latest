@@ -8,7 +8,6 @@ Created on Wed Nov 19 11:06:15 2025
 """
 
 import os
-import glob
 import pandas as pd
 import numpy as np
 from scipy.cluster.hierarchy import linkage, fcluster
@@ -53,7 +52,7 @@ alignment_ortho = pd.read_csv(
 
 # %% Functions
 def mutatex_format(file, var):
-    df = pd.read_csv(file)  
+    df = pd.read_csv(file)
     df = pd.melt(
         df,
         id_vars=["Residue #", "WT residue type", "chain ID"],
@@ -194,9 +193,7 @@ def parse_buriedness_csv(csv_file: str, chain: str = "A") -> pd.DataFrame:
 
 
 # %% DMS data
-resistance_labels = pd.read_csv(
-    "../../non-gyoza_results/df/resistance_labels.csv"
-)
+resistance_labels = pd.read_csv("../../non-gyoza_results/df/resistance_labels.csv")
 resistance_labels = resistance_labels[
     [
         "pos_alignment",
@@ -402,7 +399,7 @@ esm["position"] = esm["position"].astype(int)
 esm = esm.rename(columns={"mut_name": "mutation"})
 esm["Species"] = esm["seq_id"].str.split("|").str[0].str.replace("_", " ")
 esm.drop(columns="seq_id", inplace=True)
-esm.loc[esm['Species']=='Candida glabrata','Species'] = 'Nakaseomyces glabratus'
+esm.loc[esm["Species"] == "Candida glabrata", "Species"] = "Nakaseomyces glabratus"
 
 # %% Orthologues mutateX
 foldx = pd.read_csv(
@@ -410,18 +407,14 @@ foldx = pd.read_csv(
     index_col=0,
 )
 
-An_ddg = mutatex_format(
-    "../features/ortho/FCY1An_homodimer_mutations_ddgs.csv", "ddG"
-)
+An_ddg = mutatex_format("../features/ortho/FCY1An_homodimer_mutations_ddgs.csv", "ddG")
 An_ddg["Species"] = "Aspergillus niger"
-Ca_ddg = mutatex_format(
-    "../features/ortho/FCY1Ca_homodimer_mutations_ddgs.csv", "ddG"
-)
+Ca_ddg = mutatex_format("../features/ortho/FCY1Ca_homodimer_mutations_ddgs.csv", "ddG")
 Ca_ddg["Species"] = "Candida albicans"
 
 ddg = pd.concat([An_ddg, Ca_ddg]).drop(columns="chain")
 ddg = pd.concat([foldx, ddg])
-ddg.loc[ddg['Species']=='Nakaseomyces glabrata','Species'] = 'Nakaseomyces glabratus'
+ddg.loc[ddg["Species"] == "Nakaseomyces glabrata", "Species"] = "Nakaseomyces glabratus"
 
 
 # %% Orthologues GEMME
@@ -461,7 +454,7 @@ ddg.loc[ddg['Species']=='Nakaseomyces glabrata','Species'] = 'Nakaseomyces glabr
 # gemme["Species"] = gemme["Species"].map(species_dict)
 
 gemme = pd.read_csv(
-    "../features/ortho/gemme_scores_fcy1_ortho.csv", 
+    "../features/ortho/gemme_scores_fcy1_ortho.csv",
     index_col=0,
 )
 # %% Orthologues conservation + aa freq
@@ -499,25 +492,19 @@ gemme = pd.read_csv(
 # cons["wt_AA"] = cons["wt_AA"].map(amino_acid_mapping)
 
 cons = pd.read_csv(
-    "../features/ortho/jet_conservation_scores_fcy1_ortho.csv", 
+    "../features/ortho/jet_conservation_scores_fcy1_ortho.csv",
     index_col=0,
 )
 # %% Orthologues RSA
-Aniger_rsa = parse_freesasa_rsa(
-    "../features/ortho/FCY1_Aspergillus_niger_rsa.txt"
-)
+Aniger_rsa = parse_freesasa_rsa("../features/ortho/FCY1_Aspergillus_niger_rsa.txt")
 Aniger_rsa["Species"] = "Aspergillus niger"
-Calbicans_rsa = parse_freesasa_rsa(
-    "../features/ortho/FCY1_Candida_albicans_rsa.txt"
-)
+Calbicans_rsa = parse_freesasa_rsa("../features/ortho/FCY1_Candida_albicans_rsa.txt")
 Calbicans_rsa["Species"] = "Candida albicans"
 Nglabratus_rsa = parse_freesasa_rsa(
     "../features/ortho/FCY1_Nakaseomyces_glabratus_rsa.txt"
 )
 Nglabratus_rsa["Species"] = "Nakaseomyces glabratus"
-Cauris_rsa = parse_freesasa_rsa(
-    "../features/ortho/FCY1_Candida_auris_AFdb_rsa.txt"
-)
+Cauris_rsa = parse_freesasa_rsa("../features/ortho/FCY1_Candida_auris_AFdb_rsa.txt")
 Cauris_rsa["Species"] = "Candida auris"
 Cdubliniensis_rsa = parse_freesasa_rsa(
     "../features/ortho/FCY1_Candida_dubliniensis_AFdb_rsa.txt"
@@ -626,9 +613,7 @@ zinc_AF = alignment_AF.merge(alignment_sc, on="pos_alignment", how="left").drop(
 zinc = pd.merge(zinc, zinc_AF, how="outer")
 
 # %% Orthologues Contact conservation
-contact = pd.read_csv(
-    "../features/ortho/conserved_contact_ortho.csv", index_col=0
-)
+contact = pd.read_csv("../features/ortho/conserved_contact_ortho.csv", index_col=0)
 contact = contact[contact["chain"] == "A"].drop(columns="chain")
 contact = pd.merge(contact, alignment_ortho, how="left")
 contact = contact.dropna(subset="position")

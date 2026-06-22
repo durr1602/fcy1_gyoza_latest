@@ -7,9 +7,7 @@ Created on Wed Nov 19 13:39:56 2025
 @author: alicia-pageau
 """
 
-
 import os
-import re
 import joblib
 import pandas as pd
 import numpy as np
@@ -18,20 +16,12 @@ import matplotlib as mpl
 import matplotlib.pyplot as plt
 from matplotlib.colors import LinearSegmentedColormap
 from upsetplot import from_indicators, UpSet
-from scipy.stats import randint, uniform
 import matplotlib.gridspec as gridspec
 from matplotlib.patches import Polygon
-from scipy.stats import kruskal
+from scipy.stats import kruskal, chi2_contingency
 import scikit_posthocs as sp
 
-wkdir = "/home/alicia-pageau/Documents/antifungal_project/comparative_dms_fcy1/github/fcy1_gyoza_latest/ML_models/scripts/"
-os.chdir(wkdir)
 
-seed = 42
-
-import warnings
-
-warnings.filterwarnings("ignore")
 import shap
 from sklearn.model_selection import (
     train_test_split,
@@ -63,11 +53,20 @@ from xgboost import XGBClassifier
 from catboost import CatBoostClassifier
 
 from imblearn.ensemble import BalancedRandomForestClassifier
-from imblearn.over_sampling import SMOTE, RandomOverSampler, ADASYN
+from imblearn.over_sampling import SMOTE
 from imblearn.under_sampling import RandomUnderSampler
 
 from tqdm.auto import tqdm
 
+
+import warnings
+
+warnings.filterwarnings("ignore")
+
+wkdir = "/home/alicia-pageau/Documents/antifungal_project/comparative_dms_fcy1/github/fcy1_gyoza_latest/ML_models/scripts/"
+os.chdir(wkdir)
+
+seed = 42
 rc = {
     "font.family": "Arial",
     "font.size": 7,
@@ -125,8 +124,12 @@ data["label"] = data["label"].map({"resistant": 1, "sensitive": 0})
 model_df = data[data["Species"] == model_species].copy()
 ortho_df = data[data["Species"] == orthologue_species].copy()
 
-X_model = model_df.drop(columns=["label", "epistasis_label", "Species", "pos_alignment"])
-X_ortho = ortho_df.drop(columns=["label", "epistasis_label", "Species", "pos_alignment"])
+X_model = model_df.drop(
+    columns=["label", "epistasis_label", "Species", "pos_alignment"]
+)
+X_ortho = ortho_df.drop(
+    columns=["label", "epistasis_label", "Species", "pos_alignment"]
+)
 X_model = pd.get_dummies(X_model)
 X_ortho = pd.get_dummies(X_ortho)
 
@@ -521,7 +524,10 @@ joblib.dump(best_model, f"best_model_{model_species}.joblib")
 
 
 # %% Plot metrics
-results_df_long = pd.read_csv(f"../ML_metrics_phenotype_prediction_{model_species}_model.csv")
+results_df_long = pd.read_csv(
+    f"../ML_metrics_phenotype_prediction_{model_species}_model.csv"
+)
+
 
 def plot_box_by_metric(df, *, col_wrap=2, height=8, aspect=1.5, savepath=None):
     """
@@ -641,12 +647,10 @@ print(
     % (100 * accuracy_score(y_model_train, pred_train))
 )
 print(
-    "Accuracy on test set: %0.2f %%" 
-    % (100 * accuracy_score(y_model_test, pred_test))
+    "Accuracy on test set: %0.2f %%" % (100 * accuracy_score(y_model_test, pred_test))
 )
 print(
-    "Accuracy on orthologue set: %0.2f %%" 
-    % (100 * accuracy_score(y_ortho, pred_ortho))
+    "Accuracy on orthologue set: %0.2f %%" % (100 * accuracy_score(y_ortho, pred_ortho))
 )
 
 print(
@@ -662,14 +666,8 @@ print(
     % (100 * balanced_accuracy_score(y_ortho, pred_ortho))
 )
 
-print(
-      "Recall on train set: %0.2f %%" 
-      % (100 * recall_score(y_model_train, pred_train))
-)
-print(
-      "Recall on test set: %0.2f %%" 
-      % (100 * recall_score(y_model_test, pred_test))
-)
+print("Recall on train set: %0.2f %%" % (100 * recall_score(y_model_train, pred_train)))
+print("Recall on test set: %0.2f %%" % (100 * recall_score(y_model_test, pred_test)))
 print(
     "Recall on orthologue set: %0.2f %%"
     % (100 * balanced_accuracy_score(y_ortho, pred_ortho))
@@ -680,8 +678,7 @@ print(
     % (100 * precision_score(y_model_train, pred_train))
 )
 print(
-    "Precision on test set: %0.2f %%" 
-    % (100 * precision_score(y_model_test, pred_test))
+    "Precision on test set: %0.2f %%" % (100 * precision_score(y_model_test, pred_test))
 )
 print(
     "Precision on orthologue set: %0.2f %%"
@@ -711,7 +708,9 @@ sns.heatmap(
 plt.ylabel("DMS label")
 plt.xlabel("Predicted label")
 plt.savefig(
-    f"../figures/confusion_matrix_train_{model_species}.svg", dpi=300, bbox_inches="tight"
+    f"../figures/confusion_matrix_train_{model_species}.svg",
+    dpi=300,
+    bbox_inches="tight",
 )
 plt.close(fig)
 
@@ -733,7 +732,9 @@ sns.heatmap(
 plt.ylabel("DMS label")
 plt.xlabel("Predicted label")
 plt.savefig(
-    f"../figures/confusion_matrix_test_{model_species}.svg", dpi=300, bbox_inches="tight"
+    f"../figures/confusion_matrix_test_{model_species}.svg",
+    dpi=300,
+    bbox_inches="tight",
 )
 plt.close(fig)
 
@@ -930,21 +931,17 @@ data = pd.concat([model_df, ortho_df], axis=0).reset_index(drop=True)
 common_cols = data.columns.intersection(df.columns)
 data = (
     pd.merge(data, df.assign(_idx=df.index), on=list(common_cols))
-      .set_index("_idx")
-      .sort_index()
+    .set_index("_idx")
+    .sort_index()
 )
 data.to_csv(f"../FCY1_{model_species}_model_results.csv")
 
 
 # %% Analyse model result vs epistasis
 data = pd.read_csv(f"../FCY1_{model_species}_model_results.csv")
-data = data[
-    (data["Species"] == f"{orthologue_species}")
-]
+data = data[(data["Species"] == f"{orthologue_species}")]
 
 # Perform chi-square test
-from scipy.stats import chi2_contingency
-
 contingency_table = pd.crosstab(
     data[f"prediction_{model_species}_model"], data["epistasis_label"]
 )
@@ -1035,8 +1032,8 @@ for i, group in enumerate(["TS", "FR", "TR", "FS"]):
         "phenotype",
     ].max()
 
-    ax.text(i, ymax + 0.025, letters[group], ha='center')
-    
+    ax.text(i, ymax + 0.025, letters[group], ha="center")
+
 ax.axhline(y=0.55, linewidth=0.5, linestyle="--", color="black")
 ax.set_xticklabels(
     ["True Sensitive", "False Resistant", "True Resistant", "False Sensitive"]
@@ -1044,8 +1041,12 @@ ax.set_xticklabels(
 plt.xticks(rotation=45, ha="right", rotation_mode="anchor")
 plt.xlabel("Prediction outcome")
 plt.ylabel("Selection coefficient")
-plt.savefig(f"../figures/violin_s_{model_species}_model.svg", dpi=300, bbox_inches="tight")
-plt.savefig(f"../figures/violin_s_{model_species}_model.png", dpi=300, bbox_inches="tight")
+plt.savefig(
+    f"../figures/violin_s_{model_species}_model.svg", dpi=300, bbox_inches="tight"
+)
+plt.savefig(
+    f"../figures/violin_s_{model_species}_model.png", dpi=300, bbox_inches="tight"
+)
 plt.show()
 plt.close(fig)
 
@@ -1110,18 +1111,14 @@ upset_data = upset_data.rename(
 )
 upset_data = upset_data.dropna(subset=["Epistatic", "Classified"])
 
-indicators = ["Epistatic", "Classified"]#, "Resistant"]
+indicators = ["Epistatic", "Classified"]  # , "Resistant"]
 series = from_indicators(indicators=indicators, data=upset_data)
 
 fig = plt.figure(dpi=300)
 up = UpSet(series, show_counts=True)
 up.plot(fig=fig)
-plt.savefig(
-    f"../figures/upset_{model_species}_model.svg", dpi=300, bbox_inches="tight"
-)
-plt.savefig(
-    f"../figures/upset_{model_species}_model.png", dpi=300, bbox_inches="tight"
-)
+plt.savefig(f"../figures/upset_{model_species}_model.svg", dpi=300, bbox_inches="tight")
+plt.savefig(f"../figures/upset_{model_species}_model.png", dpi=300, bbox_inches="tight")
 plt.show()
 plt.close(fig)
 
@@ -1308,7 +1305,7 @@ sns.violinplot(
     palette=["darkgray", "red"],
     alpha=0.5,
     linewidth=0.5,
-    cut = 0,
+    cut=0,
     ax=axC,
     order=["TS", "FR", "TR", "FS"],
 )
@@ -1337,8 +1334,8 @@ for i, group in enumerate(["TS", "FR", "TR", "FS"]):
         "phenotype",
     ].max()
 
-    axC.text(i, ymax + 0.025, letters[group], ha='center')
-    
+    axC.text(i, ymax + 0.025, letters[group], ha="center")
+
 if orthologue_species == "CN":
     axC.axhline(y=0.555, linewidth=0.5, linestyle="--", color="black")
 elif orthologue_species == "SC":
@@ -1363,16 +1360,18 @@ plt.show()
 # %% SHAP plot selected mutant
 best_model = joblib.load(f"../best_model_{model_species}.joblib")
 data = pd.read_csv(f"../FCY1_{model_species}_model_results.csv", index_col=0)
-ortho_df = data[data['Species']==f"{orthologue_species}"]
+ortho_df = data[data["Species"] == f"{orthologue_species}"]
+
 
 def get_selected_mutant_index(id_index, positions, alt_AA, species):
     df = pd.DataFrame({"position": positions, "alt_AA": alt_AA, "Species": species})
 
-    return ( 
+    return (
         id_index.reset_index()
         .merge(df, on=["position", "alt_AA", "Species"], how="inner")["index"]
         .tolist()
     )
+
 
 selected_mutant_CN_index = get_selected_mutant_index(
     id_index,
@@ -1382,10 +1381,7 @@ selected_mutant_CN_index = get_selected_mutant_index(
 )
 
 selected_mutant_SC_index = get_selected_mutant_index(
-    id_index, 
-    positions=[14, 43, 71, 96], 
-    alt_AA=["F", "S", "L", "A"], 
-    species="SC"
+    id_index, positions=[14, 43, 71, 96], alt_AA=["F", "S", "L", "A"], species="SC"
 )
 
 
@@ -1396,7 +1392,7 @@ def shap_like_waterfall(
     feature_names,
     max_display=5,
     title=None,
-    ax=None
+    ax=None,
 ):
     # Sort features by importance
     idx_sorted = np.argsort(np.abs(shap_values))[::-1]
@@ -1434,55 +1430,54 @@ def shap_like_waterfall(
         current += val
 
     final_value = current
-    
+
     #### Start plotting ####
     if ax is None:
         fig, ax = plt.subplots(figsize=(8, 4))
 
     # set title
     if title is not None:
-        ax.set_title(title, pad = 15)
-    
+        ax.set_title(title, pad=15)
+
     # ✅ Arrow-like bar and values labels
     bar_height = 0.8
     for i, (val, start) in enumerate(zip(top_vals, starts)):
         color = pos_color if val > 0 else neg_color
-    
+
         y = i
         x0 = start
         x1 = start + val
         width = abs(val)
-        
+
         x_range = ax.get_xlim()[1] - ax.get_xlim()[0]
-        threshold = 0.06 * x_range# Threshold: when bar is "too small"
-        
+        threshold = 0.06 * x_range  # Threshold: when bar is "too small"
+
         max_head_length = 0.015
         head_length = min(max_head_length, width)
 
-        
         # ✅ Arrow-like bar
         if val > 0:
             # Arrow pointing RIGHT
             verts = [
-                (x0, y - bar_height/2),
-                (x1 - head_length, y - bar_height/2),
+                (x0, y - bar_height / 2),
+                (x1 - head_length, y - bar_height / 2),
                 (x1, y),
-                (x1 - head_length, y + bar_height/2),
-                (x0, y + bar_height/2)
+                (x1 - head_length, y + bar_height / 2),
+                (x0, y + bar_height / 2),
             ]
         else:
             # Arrow pointing LEFT
             verts = [
-                (x0, y - bar_height/2),
-                (x1 + head_length, y - bar_height/2),
+                (x0, y - bar_height / 2),
+                (x1 + head_length, y - bar_height / 2),
                 (x1, y),
-                (x1 + head_length, y + bar_height/2),
-                (x0, y + bar_height/2)
+                (x1 + head_length, y + bar_height / 2),
+                (x0, y + bar_height / 2),
             ]
-    
+
         poly = Polygon(verts, closed=True, facecolor=color, edgecolor="none")
         ax.add_patch(poly)
-        
+
         # ✅ Value label
         sign = "+" if val > 0 else "-"
         label = f"{sign} {abs(val):.2f}"
@@ -1496,19 +1491,19 @@ def shap_like_waterfall(
                 ha="center",
                 va="center",
                 color="white",
-                #fontsize=10
+                # fontsize=10
             )
         else:
             # ✅ label OUTSIDE (same color as bar)
             offset = 0.015 * x_range
-    
+
             if val > 0:
                 xpos = x1 + offset
                 ha = "left"
             else:
                 xpos = x1 - offset
                 ha = "right"
-    
+
             ax.text(
                 xpos,
                 y,
@@ -1516,9 +1511,9 @@ def shap_like_waterfall(
                 ha=ha,
                 va="center",
                 color=color,
-                #fontsize=10
+                # fontsize=10
             )
-    
+
     # Horizontal dashed line
     for y in range(len(top_vals)):
         ax.hlines(
@@ -1528,21 +1523,21 @@ def shap_like_waterfall(
             linestyles=(0, (1, 3)),
             linewidth=0.8,
             alpha=0.4,
-            zorder=0
+            zorder=0,
         )
-    
+
     # Final value dotted line
     ax.axvline(final_value, color="gray", linestyle="dashed", linewidth=1)
     ax.text(
         final_value,
         ax.get_ylim()[1] - 0.1,
         r"$f(x)$" + f" = {final_value:.2f}",
-        ha="center"#, fontsize=10
+        ha="center",  # , fontsize=10
     )
-    
+
     # Base value label
-    ax.set_xlabel(f"$E[f(X)]$ = {base_value:.1f}")#, fontsize=10)
-    
+    ax.set_xlabel(f"$E[f(X)]$ = {base_value:.1f}")  # , fontsize=10)
+
     # Axis formatting
     ax.set_yticks(range(len(labels)))
     ax.set_yticklabels(labels)
@@ -1550,11 +1545,12 @@ def shap_like_waterfall(
     ax.spines["right"].set_visible(False)
     ax.spines["left"].set_visible(False)
     ax.set_ylim(-0.5, len(top_vals) - 0.5)
-    ax.set_xlim(0,1)
+    ax.set_xlim(0, 1)
     ax.set_xticks(np.arange(0, 1.01, 0.1))
-    #ax.tick_params(axis='both', labelsize=10)
+    # ax.tick_params(axis='both', labelsize=10)
 
     return ax
+
 
 # SHAP
 shap.initjs()
@@ -1600,14 +1596,14 @@ for idx in selected_mutant_index:
     #         feature_names=X_ortho.columns,
     #     ), max_display=5
     # )
-    
+
     shap_like_waterfall(
         base_value=explainer.expected_value[1],
         shap_values=shap_values_ortho.values[row_pos, :, 1],
         feature_values=X_ortho.iloc[row_pos, :],
         feature_names=X_ortho_scaled.columns,
         max_display=4,
-        title=mutation_title
+        title=mutation_title,
     )
     plt.show()
 
@@ -1616,8 +1612,7 @@ for idx in selected_mutant_index:
 # ---------------------------------------------
 selected_ids = [selected_mutant_index[2], selected_mutant_index[5]]
 fig, axes = plt.subplots(2, 1, figsize=(7, 5), dpi=300)
-for ax, idx, panel_label in zip(axes, selected_ids, ["a","b"]):
-
+for ax, idx, panel_label in zip(axes, selected_ids, ["a", "b"]):
     wt_AA = id_index.loc[idx, "wt_AA"]
     position = id_index.loc[idx, "position"]
     alt_AA = id_index.loc[idx, "alt_AA"]
@@ -1637,10 +1632,10 @@ for ax, idx, panel_label in zip(axes, selected_ids, ["a","b"]):
         feature_names=X_ortho_scaled.columns,
         max_display=4,
         title=None,
-        ax=ax
+        ax=ax,
     )
     ax.text(-0.2, 1, panel_label, transform=ax.transAxes, weight="bold")
-    
+
     ticks = ax.get_xticks()
     labels = []
     for t in ticks:
@@ -1651,9 +1646,9 @@ for ax, idx, panel_label in zip(axes, selected_ids, ["a","b"]):
         else:
             labels.append(f"{t:.1f}")
     ax.set_xticklabels(labels)
-    
-axes[0].tick_params(axis='x', which='both', bottom=False, top=False, labelbottom=False)
-axes[0].spines['bottom'].set_visible(False)
+
+axes[0].tick_params(axis="x", which="both", bottom=False, top=False, labelbottom=False)
+axes[0].spines["bottom"].set_visible(False)
 axes[0].set_xlabel("")
 plt.tight_layout()
 plt.savefig(

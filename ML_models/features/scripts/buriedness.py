@@ -6,6 +6,7 @@ Usage:
 
 $ python buriedness.py file.pdb > output.csv
 """
+
 from __future__ import print_function
 
 __author__ = "Rodrigo Dorantes-Gilardi"
@@ -33,7 +34,7 @@ def get_buriedness(prot):
     try:
         structure = parser.get_structure(prot, prot)[0]
     except FileNotFoundError:
-        print("Cannot find the file".format(prot))
+        print("Cannot find the file")
 
     # Remove water and hetatoms
     for res in structure.get_residues():
@@ -48,12 +49,15 @@ def get_buriedness(prot):
     conv = ConvexHull([atom.coord for atom in atoms])
     for i, atom in enumerate(atoms):
         coord = atom.coord  # atom coordinates
-        res = (atom.parent.parent.id  # chain + resname + position
-              + atom.parent.resname + str(atom.parent.id[1]))
+        res = (
+            atom.parent.parent.id  # chain + resname + position
+            + atom.parent.resname
+            + str(atom.parent.id[1])
+        )
         BDNESS.setdefault(res, [])
         # Get distance from atom to closer face of `conv'
         if i in conv.vertices:
-            dist = 0 
+            dist = 0
             BDNESS[res].append(dist)
         else:
             dist = np.inf
@@ -75,5 +79,5 @@ if __name__ == "__main__":
         raise Exception("Error: {0} does not finish with '.pdb'".format(args[1][-3:]))
     buriedness = get_buriedness(args[1])
     print("Residue (chain+name+position), buriedness (angstrom)")
-    for residue in sorted(buriedness, key= lambda x: x[0] + x[4:]):
+    for residue in sorted(buriedness, key=lambda x: x[0] + x[4:]):
         print("{0}, {1:.2f}".format(residue, buriedness[residue]))
