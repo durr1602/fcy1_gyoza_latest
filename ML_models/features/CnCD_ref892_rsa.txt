@@ -1,5 +1,5 @@
 REM  FreeSASA 2.1.2
-REM  Absolute and relative SASAs for ../../pdb/325204_Cl_FCY1Cn_PACTD5_b_T001_ref892.pdb
+REM  Absolute and relative SASAs for CnCD_ref892.pdb
 REM  Atomic radii and reference values for relative SASA: ProtOr
 REM  Chains: AB
 REM  Algorithm: Lee & Richards
