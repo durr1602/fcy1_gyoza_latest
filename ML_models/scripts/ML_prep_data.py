@@ -12,9 +12,10 @@ import pandas as pd
 import numpy as np
 from scipy.cluster.hierarchy import linkage, fcluster
 from scipy.spatial.distance import squareform
+from pathlib import Path
 
-wkdir = "/home/alicia-pageau/Documents/antifungal_project/comparative_dms_fcy1/github/fcy1_gyoza_latest/ML_models/scripts"
-os.chdir(wkdir)
+SCRIPT_DIR = Path(__file__).resolve().parent
+os.chdir(SCRIPT_DIR)
 
 amino_acid_mapping = {
     "ALA": "A",

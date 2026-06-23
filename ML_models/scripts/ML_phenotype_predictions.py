@@ -8,6 +8,7 @@ Created on Wed Nov 19 13:39:56 2025
 """
 
 import os
+import argparse
 import joblib
 import pandas as pd
 import numpy as np
@@ -60,12 +61,12 @@ from tqdm.auto import tqdm
 
 
 import warnings
+from pathlib import Path
+
+SCRIPT_DIR = Path(__file__).resolve().parent
+os.chdir(SCRIPT_DIR)
 
 warnings.filterwarnings("ignore")
-
-wkdir = "/home/alicia-pageau/Documents/antifungal_project/comparative_dms_fcy1/github/fcy1_gyoza_latest/ML_models/scripts/"
-os.chdir(wkdir)
-
 seed = 42
 rc = {
     "font.family": "Arial",
@@ -89,7 +90,14 @@ mpl.RcParams.update(rc)
 
 # %% Prep data - Classification model (resistant/sensitive)
 # Define which species is training and which is orthologue
-model_species = "SC"  # can be 'CN' or 'SC'
+parser = argparse.ArgumentParser()
+parser.add_argument(
+    "--species", choices=["SC", "CN"], default="SC", help="Species used for training"
+)
+
+args = parser.parse_args()
+
+model_species = args.species
 orthologue_species = {"CN": "SC", "SC": "CN"}[model_species.upper()]
 
 # Load and clean the FCY1 mutation feature dataset
@@ -212,9 +220,9 @@ pipe_cb = Pipeline(
 # Hyperparmeter grids
 lr_param_grid = [
     {
-        "LR__penalty": ["l2"],  # start simple, L2 is robust
+        "LR__penalty": ["l2"],
         "LR__C": [0.01, 0.1, 1.0, 3.0],  # smaller C = stronger regularization
-        "LR__solver": ["liblinear"],  # or 'saga' if you want elasticnet
+        "LR__solver": ["liblinear"],
         "LR__class_weight": ["balanced", None],
         "resampling": [
             "passthrough",
@@ -227,7 +235,7 @@ lr_param_grid = [
 dt_param_grid = [
     {
         "DT__criterion": ["gini", "entropy"],
-        "DT__splitter": ["best"],  # 'random' often overfits
+        "DT__splitter": ["best"],
         "DT__max_depth": [3, 5, 7, 9, 12],
         "DT__min_samples_split": [10, 20, 50],
         "DT__min_samples_leaf": [5, 10, 20, 50],
@@ -243,7 +251,7 @@ svm_param_grid = [
     {
         "SVM__kernel": ["rbf", "linear"],
         "SVM__C": [0.01, 0.1, 1, 10],
-        "SVM__gamma": ["scale", 0.01, 0.1],  # avoid very large gamma early on
+        "SVM__gamma": ["scale", 0.01, 0.1],
         "SVM__class_weight": ["balanced", None],
         "resampling": [
             "passthrough",
@@ -256,13 +264,13 @@ svm_param_grid = [
 rf_param_grid = [
     {
         "RF__n_estimators": [300, 600, 1000],
-        "RF__max_depth": [None, 10, 15],  # None + min leaf regularizes
+        "RF__max_depth": [None, 10, 15],
         "RF__min_samples_split": [10, 20, 50],
         "RF__min_samples_leaf": [5, 10, 20],
         "RF__max_features": ["sqrt", "log2"],
         "RF__bootstrap": [True],
         "RF__class_weight": ["balanced", None],
-        "RF__oob_score": [True],  # good generalization estimate
+        "RF__oob_score": [True],
         "resampling": ["passthrough", RandomUnderSampler(random_state=seed)],
     }
 ]
@@ -290,10 +298,6 @@ xgb_param_grid = [
         "XGB__colsample_bytree": [0.6, 0.8, 1.0],
         "XGB__reg_alpha": [0, 0.1, 1.0],
         "XGB__reg_lambda": [1.0, 5.0, 10.0],
-        # Use built-in imbalance handling (preferred over SMOTE for boosting):
-        # set XGB__scale_pos_weight ≈ (n_negative / n_positive)
-        # If you don't know it ahead of time, try a small grid over plausible ratios:
-        # 'XGB__scale_pos_weight': [1.0, 2.0, 5.0, 10.0],
         "resampling": ["passthrough"],
     }
 ]
@@ -306,8 +310,6 @@ cb_param_grid = [
         "CB__l2_leaf_reg": [3, 5, 10, 20],
         "CB__bagging_temperature": [0.0, 0.3, 0.7, 1.0],
         "CB__random_strength": [1e-9, 0.01, 0.1, 0.5],
-        # Prefer built-in class weights over external oversampling for boosting:
-        # 'CB__class_weights': [{0:1, 1:w_pos}]  # if you know the ratio
         "resampling": ["passthrough"],
     }
 ]
@@ -396,8 +398,6 @@ cb_grid_search = RandomizedSearchCV(
 )
 
 # Define model search objects and names
-# grids = [brf_grid_search]
-# grid_dict = {0: 'Random Forest'}
 grids = [
     lr_grid_search,
     dt_grid_search,
@@ -520,7 +520,7 @@ best_model = grids[
     best_idx
 ].best_estimator_  # already refit on full training set by default
 print(f"Selected best model: {grid_dict[best_idx]}")
-joblib.dump(best_model, f"best_model_{model_species}.joblib")
+joblib.dump(best_model, f"../best_model_{model_species}.joblib")
 
 
 # %% Plot metrics
@@ -559,6 +559,7 @@ def plot_box_by_metric(df, *, col_wrap=2, height=8, aspect=1.5, savepath=None):
     plt.tight_layout()
     if savepath:
         plt.savefig(savepath, dpi=300, bbox_inches="tight")
+    plt.close(g.fig)
 
 
 def plot_heatmap(df, dataset="Fold Score", savepath=None):
@@ -581,6 +582,7 @@ def plot_heatmap(df, dataset="Fold Score", savepath=None):
     plt.tight_layout()
     if savepath:
         plt.savefig(savepath, dpi=300, bbox_inches="tight")
+    plt.close()
 
 
 # Boxplot across CV folds
@@ -816,18 +818,18 @@ plt.savefig(
 )
 plt.close()
 
-# Orthologue set
-shap.initjs()
-X_ortho_scaled = pd.DataFrame(
-    best_model.named_steps["transformation"].transform(X_ortho),
-    columns=X_ortho.columns,
-    index=X_ortho.index,
-)
-explainer = shap.Explainer(best_model.named_steps[list(best_model.named_steps)[-1]])
-shap_values_ortho = explainer(X_ortho_scaled)
-shap.plots.beeswarm(
-    shap_values_ortho[..., 1], max_display=4, group_remaining_features=False
-)
+# # Orthologue set
+# shap.initjs()
+# X_ortho_scaled = pd.DataFrame(
+#     best_model.named_steps["transformation"].transform(X_ortho),
+#     columns=X_ortho.columns,
+#     index=X_ortho.index,
+# )
+# explainer = shap.Explainer(best_model.named_steps[list(best_model.named_steps)[-1]])
+# shap_values_ortho = explainer(X_ortho_scaled)
+# shap.plots.beeswarm(
+#     shap_values_ortho[..., 1], max_display=4, group_remaining_features=False
+# )
 
 
 # %% Add model results (predictions, probabilities, and confusion flags) to features dataframe
@@ -1044,10 +1046,6 @@ plt.ylabel("Selection coefficient")
 plt.savefig(
     f"../figures/violin_s_{model_species}_model.svg", dpi=300, bbox_inches="tight"
 )
-plt.savefig(
-    f"../figures/violin_s_{model_species}_model.png", dpi=300, bbox_inches="tight"
-)
-plt.show()
 plt.close(fig)
 
 # Violin plot Shit CN
@@ -1084,10 +1082,6 @@ plt.ylabel("Shift CN")
 plt.savefig(
     f"../figures/violin_shiftCN_{model_species}_model.svg", dpi=300, bbox_inches="tight"
 )
-plt.savefig(
-    f"../figures/violin_shiftCN_{model_species}_model.png", dpi=300, bbox_inches="tight"
-)
-plt.show()
 plt.close(fig)
 
 
@@ -1118,8 +1112,6 @@ fig = plt.figure(dpi=300)
 up = UpSet(series, show_counts=True)
 up.plot(fig=fig)
 plt.savefig(f"../figures/upset_{model_species}_model.svg", dpi=300, bbox_inches="tight")
-plt.savefig(f"../figures/upset_{model_species}_model.png", dpi=300, bbox_inches="tight")
-plt.show()
 plt.close(fig)
 
 # %% Create extended figure panel ML model
@@ -1258,7 +1250,7 @@ axD.text(-0.20, 1.05, "d", transform=axD.transAxes, weight="bold")
 plt.tight_layout()
 plt.savefig(f"../expended_fig_{model_species}_model.svg", dpi=300, bbox_inches="tight")
 plt.savefig(f"../expended_fig_{model_species}_model.png", dpi=300, bbox_inches="tight")
-plt.show()
+plt.close(fig)
 
 
 # %% Create the overall supp figure epistasis
@@ -1355,7 +1347,7 @@ plt.savefig(
     dpi=300,
     bbox_inches="tight",
 )
-plt.show()
+plt.close(fig)
 
 # %% SHAP plot selected mutant
 best_model = joblib.load(f"../best_model_{model_species}.joblib")
@@ -1605,7 +1597,7 @@ for idx in selected_mutant_index:
         max_display=4,
         title=mutation_title,
     )
-    plt.show()
+    plt.close()
 
 # ---------------------------------------------
 # Create supp figure panel shap waterfall plot
@@ -1661,4 +1653,4 @@ plt.savefig(
     dpi=300,
     bbox_inches="tight",
 )
-plt.show()
+plt.close(fig)

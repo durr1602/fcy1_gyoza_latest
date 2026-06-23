@@ -73,14 +73,16 @@ At this stage, we then excluded substitutions introducing the wild-type residue 
 
 [This notebook](./non-gyoza_notebooks/NEE_validations.ipynb) was used to compare the resistance scores to DMS data from [Després et al (2022) Nature Ecology & Evolution](https://www.nature.com/articles/s41559-022-01846-4) (Table S6).
 
-## Effect of conservation on epistasis
+## Effect of conservation and protein interface on epistasis
 
-[This notebook](./non-gyoza_notebooks/conservation.ipynb) was used to compare conserved vs divergent sites.
+[This notebook](./non-gyoza_notebooks/conservation.ipynb) was used to compare conserved vs divergent sites.  
+[This script](./non-gyoza_scripts/epistasis_interface_pos.py) was used to test whether protein interface positions are enriched for epistatic mutations. Interface positions were obtained from [Després et al. (2022, *Nature Ecology & Evolution*)](https://www.nature.com/articles/s41559-022-01846-4) (Table S6).
 
 ## Machine learning model
 
-[This script](./ML_models/scripts/ML_prep_data.py) was used to concatenate and format features into a DataFrame.
-[This script](./ML_models/scripts/ML_phenotype_predictions.py) was used to run model selection and analyse performance.
+[This script](./ML_models/scripts/ML_prep_data.py) was used to concatenate and format features into a DataFrame.  
+[This script](./ML_models/scripts/ML_phenotype_predictions.py) was used to run model selection and analyse performance.  
+[This script](./ML_models/scripts/ML_orthologs_predictions.py) was used to predict resistance phenotypes in 7 additionnal CD orthologs.
 
 ## Fit global epistasis model
 

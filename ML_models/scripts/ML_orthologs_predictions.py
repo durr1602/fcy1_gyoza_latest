@@ -10,9 +10,11 @@ import os
 import joblib
 import pandas as pd
 import numpy as np
+from pathlib import Path
 
-wkdir = "/home/alicia-pageau/Documents/antifungal_project/comparative_dms_fcy1/github/fcy1_gyoza_latest/ML_models/scripts/"
-os.chdir(wkdir)
+SCRIPT_DIR = Path(__file__).resolve().parent
+os.chdir(SCRIPT_DIR)
+
 # %% Prep data to predict on orthologs
 # Load and clean the FCY1 mutation orthologue feature dataset
 df = pd.read_csv("../features/ortho/FCY1_features_ortho.csv", index_col=0)
@@ -121,7 +123,7 @@ df_CG = pd.DataFrame(
 
 pred_df = pd.concat([df_other, df_CG], axis=0).reset_index(drop=True)
 pred_df["Prediction"] = pred_df["Prediction"].map({1: "resistant", 0: "sensitive"})
-pred_df.to_csv("../Table_X_Orthologs_predictions.csv")
+pred_df.to_csv("../Table_Orthologs_predictions.csv")
 
 # %% Compare result with fungAMR
 fungAMR = pd.read_csv("../FungAMR_070425.csv", index_col=0)

@@ -9,14 +9,14 @@ Created on Mon Jun  1 14:28:46 2026
 import os
 import pandas as pd
 from scipy.stats import chi2_contingency
+from pathlib import Path
 
-
-wkdir = "/home/alicia-pageau/Documents/antifungal_project/comparative_dms_fcy1/github/fcy1_gyoza_latest/ML_models/scripts"
-os.chdir(wkdir)
+SCRIPT_DIR = Path(__file__).resolve().parent
+os.chdir(SCRIPT_DIR)
 
 
 # Interface
-interface = pd.read_csv("../features/S_table_6.csv", index_col=0)[
+interface = pd.read_csv("../non-gyoza_data/S_table_6.csv", index_col=0)[
     ["wt", "codon", "interface"]
 ]
 interface.rename(columns={"wt": "SC__wtaa", "codon": "SC__pos"}, inplace=True)
@@ -24,7 +24,7 @@ interface["Species"] = "SC"
 
 # Epistasis label
 epistasis_labels = pd.read_csv(
-    "../../non-gyoza_results/df/epistasis_labels.csv"
+    "../non-gyoza_results/df/epistasis_labels.csv"
 )  # Classification computed with an epistatic model
 
 

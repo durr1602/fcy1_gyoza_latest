@@ -47,5 +47,5 @@ biopython = ">=1.87, <2"
 [tasks]
 # Register kernelspecs for each env
 register-main-kernel = { cmd = "python -m ipykernel install --user --name CD_main --display-name 'Python 3.12 (pixi: CD_main)'", default-environment = "main" }
-register-ml-kernel = { cmd = "python -m ipykernel install --user --name CD_ML --display-name 'Python 3.12 (pixi: CD_main)'", default-environment = "ml" }
+register-ml-kernel = { cmd = "python -m ipykernel install --user --name CD_ML --display-name 'Python 3.12 (pixi: CD_ML)'", default-environment = "ml" }
 setup-kernels = { depends-on = ["register-main-kernel", "register-ml-kernel"] }
