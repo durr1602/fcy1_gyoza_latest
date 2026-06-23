@@ -9,6 +9,14 @@ The first step was to analyze the DMS dataset with [gyōza v1.2.0](https://githu
 
 Read count threshold at T0 was set at `50`, which means only variants (amino acid sequences) which had more than `50` reads in **all** T0 replicates were used to calculate an average selection coefficient across replicates.
 
+Since gyōza was snakedeployed, the resulting folder became this very repository. This means the following folders relate to the gyōza analysis:
+
+| Folder | Contents |
+| ------ | -------- |
+| `config/` | Confing to reproduce the gyōza analysis |
+| `results/` | Output from gyōza (selection coefficients) |
+| `workflow/` | Contains `Snakefile` for reproducibility |
+
 ## Environment
 
 After cloning the repo, run the following to recreate the [`pixi`](https://pixi.prefix.dev/latest/) workspace and register the kernelspecs for Jupyter support:
@@ -23,9 +31,12 @@ pixi run setup-kernels
 > [!IMPORTANT]
 > In order to run all analyses described below, simply run [this driver notebook](./non-gyoza_notebooks/driver.ipynb).
 
+We use [`papermill`](github.com/nteract/papermill) to parameterize template notebooks and scripts located in `non-gyoza_notebooks/` and `non-gyoza_scripts/`.
+The resulting notebooks, with their output, are stored in `parameterized/`.
+
 ## Dose-response curves
 
-Before analyzing DMS data, we first generated dose-response curves using [this notebook](./dose-response/dose-response.ipynb).
+Before analyzing DMS data, we first generated dose-response curves using [this notebook](./dose-response/dose-response.ipynb). All related data and code in `dose-response/`.
 
 ## Plot correlation between replicates
 
@@ -79,6 +90,8 @@ At this stage, we then excluded substitutions introducing the wild-type residue 
 [This script](./non-gyoza_scripts/epistasis_interface_pos.py) was used to test whether protein interface positions are enriched for epistatic mutations. Interface positions were obtained from [Després et al. (2022, *Nature Ecology & Evolution*)](https://www.nature.com/articles/s41559-022-01846-4) (Table S6).
 
 ## Machine learning model
+
+All data and code related to machine learning are located in `ML_models/`.
 
 [This script](./ML_models/scripts/ML_prep_data.py) was used to concatenate and format features into a DataFrame.  
 [This script](./ML_models/scripts/ML_phenotype_predictions.py) was used to run model selection and analyse performance.  
