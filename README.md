@@ -115,6 +115,8 @@ All data and code related to machine learning are located in `ML_models/`.
 ## Enzyme Activity and Thermal Stability Analysis
 
 [This notebook](./non-gyoza_notebooks/Enzyme_activity.ipynb) was used to analyze enzyme activity measurements for CnCD and ScCD wild-type (WT) proteins and their variants.
+
 [This notebook](./non-gyoza_notebooks/Tm.ipynb)  was used to visualize the Tm curves obtained with Prometheus NT48.
+
 [This notebook](./non-gyoza_notebooks/Tm_slope_panels.ipynb)  was used to generate the Tm/Slope panels of Figures 4 and 5.
 
