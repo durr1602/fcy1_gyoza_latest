@@ -1,7 +1,9 @@
 [![Pixi](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/prefix-dev/pixi/main/assets/badge/v0.json)](https://pixi.sh)
 [![Ruff](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/ruff/main/assets/badge/v2.json)](https://github.com/astral-sh/ruff)
 
-# Private repo for the analysis of ScFcy1 v CnFcy1
+# Companion repo for the analysis of ScCD v CnCD
+
+Welcome to the companion repo for [this preprint](https://doi.org/10.64898/2026.07.08.737038).
 
 ## gyōza
 
