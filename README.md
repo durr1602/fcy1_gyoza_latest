@@ -1,5 +1,6 @@
 [![Pixi](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/prefix-dev/pixi/main/assets/badge/v0.json)](https://pixi.sh)
 [![Ruff](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/ruff/main/assets/badge/v2.json)](https://github.com/astral-sh/ruff)
+[![DOI](https://zenodo.org/badge/1299612993.svg)](https://zenodo.org/badge/latestdoi/1299612993)
 
 # Companion repo for the analysis of ScCD v CnCD
 
