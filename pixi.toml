@@ -2,12 +2,16 @@
 channels = ["conda-forge"]
 authors = ["Romain Durand <duran2101@gmail.com>"]
 name = "CD_analysis"
-platforms = ["linux-64"]
+platforms = ["linux-64", "osx-64", "osx-arm64"]
 version = "0.1.0"
 
 [environments]
 main = ["main-dependencies"]
 ml = ["ml-dependencies"]
+
+# Optional
+main-jl = ["main-dependencies", "jupyter"]
+ml-jl = ["ml-dependencies", "jupyter"]
 
 [dependencies]
 python = "==3.12.13"
@@ -44,8 +48,15 @@ scikit-posthocs = "==0.14.0"
 catboost = "==1.2.8"
 biopython = "==1.87"
 
+[feature.jupyter.pypi-dependencies]
+jupyterlab = "==4.6.1"
+
 [tasks]
 # Register kernelspecs for each env
 register-main-kernel = { cmd = "python -m ipykernel install --user --name CD_main --display-name 'Python 3.12 (pixi: CD_main)'", default-environment = "main" }
 register-ml-kernel = { cmd = "python -m ipykernel install --user --name CD_ML --display-name 'Python 3.12 (pixi: CD_ML)'", default-environment = "ml" }
 setup-kernels = { depends-on = ["register-main-kernel", "register-ml-kernel"] }
+
+register-main-jl-kernel = { cmd = "python -m ipykernel install --user --name CD_main --display-name 'Python 3.12 (pixi: CD_main)'", default-environment = "main-jl" }
+register-ml-jl-kernel = { cmd = "python -m ipykernel install --user --name CD_ML --display-name 'Python 3.12 (pixi: CD_ML)'", default-environment = "ml-jl" }
+setup-jl-kernels = { depends-on = ["register-main-jl-kernel", "register-ml-jl-kernel"] }

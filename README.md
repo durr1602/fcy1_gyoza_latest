@@ -22,12 +22,18 @@ Since gyōza was snakedeployed, the resulting folder became this very repository
 
 ## Environment
 
-After cloning the repo, run the following to recreate the [`pixi`](https://pixi.prefix.dev/latest/) workspace and register the kernelspecs for Jupyter support:
+After cloning the repo, run the following to recreate the [`pixi`](https://pixi.prefix.dev/latest/) workspace.
 
-```
-pixi install
-pixi run setup-kernels
-```
+- Option 1 (Jupyter already installed / IDEs with builtin Jupyter support): `pixi install -e main -e ml`
+- Option 2 (includes installation of JupyterLab for terminal/browser users): `pixi install -e main-jl -e ml-jl`
+
+Some IDEs like VSCode should automatically detect the new envs and display the kernels in the dropdown menu when opening a notebook.
+If that's not the case, you can use either of the following to register the kernels (depending on which option you've chosen above):
+`pixi run setup-kernels` or `pixi run setup-jl-kernels`
+
+Main platform tested: `linux-64` (several Linux distributions, WSL2)
+
+Platforms that should work but have not been tested: `osx-64`, `osx-arm64`
 
 ## Reproduce analyses
 
