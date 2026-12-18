@@ -3,9 +3,9 @@ Script to classify resistant/sensitive variants.
 """
 
 ### Libraries
+import json
 import pandas as pd
 import numpy as np
-import seaborn as sns
 import matplotlib.pyplot as plt
 from upsetplot import from_indicators
 from upsetplot import UpSet
@@ -15,57 +15,35 @@ plt.rcParams["svg.fonttype"] = "none"
 ### Output
 df_outpath = "../non-gyoza_results/df/resistance_labels.csv"
 noWT_outpath = "../non-gyoza_results/df/noWT.csv"
-thresh_outpath = "../non-gyoza_results/graphs/res_thresh.svg"
 upset_outpath = "../non-gyoza_results/graphs/upsetplot.svg"
 
 ### Input
 delta_s_path = "../non-gyoza_results/df/delta_s.csv"
+thresh_json_path = "../non-gyoza_results/classification_thresholds.json"
+
 df = pd.read_csv(delta_s_path, index_col=0)
-
-### Get sequence type (nonsense or other)
-df["seq_type"] = df.apply(
-    lambda row: "nonsense" if row.alt_aa == "*" else "other", axis=1
-)
-
-### Get mean/sd for nonsense mutants
-nonsense_params = df[df.alt_aa == "*"][["CN__s", "SC__s"]].agg(["mean", "std"]).T
-nonsense_params["z2"] = nonsense_params["mean"] - 2 * nonsense_params["std"]
-
-### Plot thresholds
-fig, (ax1, ax2) = plt.subplots(nrows=1, ncols=2, figsize=(10, 4))
-
-sns.histplot(df, x="SC__s", hue="seq_type", common_norm=False, element="step", ax=ax1)
-ax1.axvline(x=nonsense_params.at["SC__s", "z2"].item(), color=".8", ls="--")
-ax1.set_xlabel("Resistance score")
-ax1.set_title("ScCD")
-
-sns.histplot(df, x="CN__s", hue="seq_type", common_norm=False, element="step", ax=ax2)
-ax2.axvline(x=nonsense_params.at["CN__s", "z2"].item(), color=".8", ls="--")
-ax2.set_xlabel("Resistance score")
-ax2.set_title("CnCD")
-plt.savefig(thresh_outpath, format="svg", dpi=300)
+with open(thresh_json_path) as f:
+    thresh_dict = json.load(f)
 
 
 ### Classification
-def get_label(v, df, thresh_tuple):
+def get_label(v, threshs):
     if np.isnan(v):
         return np.nan
-    elif v > df.at[thresh_tuple].item():
+    elif v <= threshs["WT"]:
+        return "sensitive"
+    elif v >= threshs["LOF"]:
         return "resistant"
     else:
-        return "sensitive"
+        return "intermediate"
 
 
-df["CN__label"] = df.CN__s.apply(
-    lambda x: get_label(x, nonsense_params, ("CN__s", "z2"))
-)
-df["SC__label"] = df.SC__s.apply(
-    lambda x: get_label(x, nonsense_params, ("SC__s", "z2"))
-)
+df["CN__label"] = df.CN__s.apply(lambda x: get_label(x, thresh_dict["CN"]))
+df["SC__label"] = df.SC__s.apply(lambda x: get_label(x, thresh_dict["SC"]))
 df.to_csv(df_outpath, index=False)
 
 ## UpsetPlot
-parse_dict = {"resistant": True, "sensitive": False}
+parse_dict = {"resistant": True, "sensitive": False, "intermediate": False}
 noWT = df[(df.alt_aa != df.CN__wtaa) & (df.alt_aa != df.SC__wtaa)].dropna(
     subset=["CN__label", "SC__label"]
 )
